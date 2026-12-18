@@ -16,6 +16,24 @@
 \maketitle
 \tableofcontents
 
+\section*{A five-minute plain-language walkthrough}
+\addcontentsline{toc}{section}{A five-minute plain-language walkthrough}
+The full guide includes equations for reproducibility, but the mechanism can be understood in five steps:
+\begin{enumerate}
+\item The model makes a prediction at time $t$ and looks only at events from earlier times $t_i<t$.
+\item For each earlier event, it computes its age: $\Delta=t-t_i$. For example, an event at time 12 has age 5 when the query time is 17.
+\item The encoder sends that same age through many cosine ``clock hands.'' Some hands change quickly and others slowly.
+\item The resulting list of values is joined to node and edge information. Learned attention or mixer layers decide whether those time values are useful.
+\item Nothing in cosine forces older events to matter less. Cosine repeats, and other temporal signals---causal ordering, recent-neighbor sampling, and TGN memory---remain even when the explicit encoder is removed.
+\end{enumerate}
+A useful reading order is: Sections 1--3 for the basic mechanism, Section 5 for how each model uses it, and Section 6 for the interventions. The derivative and kernel material in Section 4 is optional mechanism detail and is not required to understand the experiments.
+
+\begin{center}
+\fbox{\parbox{0.88\linewidth}{
+\textbf{One-line mental model:} one elapsed-time number becomes a vector of fast and slow cosine readings; the neural network learns how to combine those readings with the graph history.
+}}
+\end{center}
+
 \section{What is being encoded?}
 A temporal interaction is an event $(u,v,t,\mathbf{x})$, where $u$ and $v$ are nodes, $t$ is an event time, and $\mathbf{x}$ contains edge attributes. To predict a link at query time $t$, models inspect historical events $(u_i,v_i,t_i,\mathbf{x}_i)$ with $t_i<t$. The quantity passed into the main time encoder is usually an \emph{elapsed time}
 \begin{equation}\label{eq:age}
@@ -184,13 +202,13 @@ Here $\mathbf s_u$ and $\mathbf s_v$ are stored node memories, $\tau_u$ is $u$'s
 \section{Interpreting the repository's interventions}
 \begin{description}
 \item[FixedEnc.] The training patch in \texttt{models/tgn\_fixed\_enc/patches/} or \texttt{models/tgat\_fixed\_enc/patches/} sets encoder parameters' \texttt{requires\_grad=False}. The geometric cosine feature survives and downstream parameters still train. Compare with the corresponding baseline \emph{within} the same architecture.
-\item[NoEnc.] The training patches in \texttt{models/*\_no\_enc/patches/} replace the vendored encoder's forward output with zeros. Historical-neighbor selection and TGN memory are not removed. \textbf{Evaluation warning:} \texttt{hpc/eval.py} instantiates ordinary TGN/TGAT wrappers for the NoEnc checkpoints but does not apply an equivalent zero-forward patch. Their warmup and scoring consequently use the wrapper's normal cosine encoder after loading weights trained under zeros. The committed NoEnc result files must not be described as clean zero-encoder-at-test results without verifying the precise run. Correct this by ensuring the zero mode is active throughout warmup and scoring; TGN memory must be rebuilt under that same mode. The original \texttt{modal/eval.py} also does not dispatch these ablation model names.
+\item[NoEnc.] The training patches in \texttt{models/*\_no\_enc/patches/} replace the vendored encoder's forward output with zeros. Historical-neighbor selection and TGN memory are not removed. Historical NoEnc JSONs are invalid because standalone evaluation did not preserve this intervention, and TGAT's original training patch was unreachable. They are quarantined by \texttt{evidence/results/registry.json}. The current HPC path applies zero output before model construction and therefore throughout TGN warmup and scoring and TGAT scoring; new runs still require fresh checkpoints and provenance. The legacy Modal evaluator does not dispatch these ablation names.
 \item[Time-scale variants.] The training patches and \texttt{hpc/eval.py} multiply encoder inputs by $1/3600$, $1/86400$, $1/604800$, or $1/2592000$. This affects the encoder arguments, not the chronology of the graph. Equation~\eqref{eq:scale} explains why calling these settings ``hour/day/week/month resolution'' should not be mistaken for quantization.
 \item[Cross-model comparisons.] TGN versus TGAT versus GraphMixer also changes memory, aggregation, and other architecture. A cross-model score difference cannot isolate learned versus fixed time encoding.
 \end{description}
 
 \section{What the recorded results establish}
-The committed \texttt{results/*.json} for \texttt{tgbl-wiki} include the following approximate scores:
+The preserved \texttt{evidence/results/*.json} artifacts for \texttt{tgbl-wiki} include the following approximate exploratory scores. Invalid rows are retained only as historical evidence and excluded by the registry:
 \begin{center}
 \begin{tabular}{lrr}
 \toprule
@@ -199,7 +217,7 @@ Model & Standard MRR & Recency MRR\\
 TGN & 0.6010 & 0.7892\\
 TGN+FixedEnc & 0.6922 & 0.8036\\
 TGAT & 0.5680 & 0.7729\\
-TGAT+FixedEnc & 0.5863 & 0.7744\\
+TGAT+FixedEnc (invalid intervention) & 0.5863 & 0.7744\\
 GraphMixer (fixed) & 0.5492 & 0.8208\\
 TGN+NoEnc (evaluation caveat) & 0.1856 & 0.6682\\
 TGAT+NoEnc (evaluation caveat) & 0.5601 & 0.7731\\

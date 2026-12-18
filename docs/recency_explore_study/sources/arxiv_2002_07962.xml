@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/aNvgi/XHaME2ZxYDhyf6bNR0oRQ</id>
+  <title>arXiv Query: search_query=&amp;id_list=2002.07962&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:44:58Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2002.07962" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2002.07962v1</id>
+    <title>Inductive Representation Learning on Temporal Graphs</title>
+    <updated>2020-02-19T02:05:37Z</updated>
+    <link href="https://arxiv.org/abs/2002.07962v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2002.07962v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Inductive representation learning on temporal graphs is an important step toward salable machine learning on real-world dynamic networks. The evolving nature of temporal dynamic graphs requires handling new nodes as well as capturing temporal patterns. The node embeddings, which are now functions of time, should represent both the static node features and the evolving topological structures. Moreover, node and topological features can be temporal as well, whose patterns the node embeddings should also capture. We propose the temporal graph attention (TGAT) layer to efficiently aggregate temporal-topological neighborhood features as well as to learn the time-feature interactions. For TGAT, we use the self-attention mechanism as building block and develop a novel functional time encoding technique based on the classical Bochner's theorem from harmonic analysis. By stacking TGAT layers, the network recognizes the node embeddings as functions of time and is able to inductively infer embeddings for both new and observed nodes as the graph evolves. The proposed approach handles both node classification and link prediction task, and can be naturally extended to include the temporal edge features. We evaluate our method with transductive and inductive tasks under temporal settings with two benchmark and one industrial dataset. Our TGAT model compares favorably to state-of-the-art baselines as well as the previous temporal graph embedding approaches.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-02-19T02:05:37Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Da Xu</name>
+    </author>
+    <author>
+      <name>Chuanwei Ruan</name>
+    </author>
+    <author>
+      <name>Evren Korpeoglu</name>
+    </author>
+    <author>
+      <name>Sushant Kumar</name>
+    </author>
+    <author>
+      <name>Kannan Achan</name>
+    </author>
+  </entry>
+</feed>

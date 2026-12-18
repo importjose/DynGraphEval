@@ -1,148 +1,662 @@
-# Time encoding in DynGraphEval: a researcher's guide
+# Time encoding in DynGraphEval: a step-by-step guide
 
-**Scope.** This guide explains the cosine time encoder actually used by the TGN, TGAT, and GraphMixer implementations in this repository. It distinguishes the encoder from temporal sampling, memory, and the evaluation protocol. It also flags an important train/evaluation mismatch in the existing *NoEnc* ablations. Read this alongside `models/tgn/tpnet_components.py`, especially `TimeEncoder`, `GraphAttentionEmbedding`, and `MemoryModel`.
+This guide explains the cosine time encoder used by TGN, TGAT, and GraphMixer in this repository. It starts with one event and builds toward the implementation, model architecture, and research interpretation.
 
-## 1. The problem it solves
+> **The central idea:** the encoder turns one elapsed-time number into a list of cosine values measured at different speeds. The model receives that list as features. The encoder does not automatically make old events less important.
 
-A temporal edge is an event `(source u, destination v, time t, edge features x)`. To score a candidate link at time `t`, a model can inspect earlier events at times `t_i < t`. Node/edge identities say **what happened**; the age `Δ_i = t - t_i` says **when**. If the scoring network receives no age information, two otherwise identical histories with different elapsed times can be indistinguishable. A scalar age can be supplied directly, but nonlinear, multiscale features make it easier for a downstream network to distinguish short from long intervals, without requiring it to learn every temporal transformation from scratch.
+The canonical implementations are `models/tgn/tpnet_components.py:TimeEncoder` and `src/TGB_TPNet/models/modules.py:TimeEncoder`.
 
-There are several *different* sources of temporal information here:
+---
 
-- **Time encoding:** transforms an elapsed-time scalar into a vector.
-- **Historical-neighbor sampling:** selects only events strictly before the query time; the default `recent` strategy keeps the latest `num_neighbors` (`NeighborSampler` in `models/tgn/tpnet_components.py`). This is an *architectural recency prior even if the encoder is removed*.
-- **Node memory (TGN):** maintains state from previous interactions; also temporal, but not synonymous with its time encoder.
-- **Sequence/order and edge features:** the selected history, edge attributes, and their aggregation may retain useful temporal information without explicit time features.
-- **Calendar time:** hour of day, day of week, and seasonality require a separate choice of representation. Encoding elapsed time alone is invariant to shifting all timestamps by the same amount and cannot reveal time of day by itself.
+## 1. Begin with one prediction
 
-The encoder is a **representation**, not a decay function and not a guarantee of temporal reasoning.
+Suppose we want to predict a link at query time `17`.
 
-## 2. Exact implementation and shapes
+Two earlier events are available:
 
-`models/tgn/tpnet_components.py:TimeEncoder` (also in `src/TGB_TPNet/models/modules.py`) computes, for input `timestamps` of shape `[B, L]`, an output of shape `[B, L, d]`:
+| Event | Event time | Elapsed time at query |
+|---|---:|---:|
+| A | 12 | `17 - 12 = 5` |
+| B | 16 | `17 - 16 = 1` |
+
+Event B is more recent because its elapsed time is smaller.
+
+We write elapsed time as:
+
+\[
+\Delta = t - t_i
+\]
+
+where:
+
+- \(t\) is the query time;
+- \(t_i\) is the earlier event time;
+- \(\Delta\), pronounced “delta,” is the event's age at the query.
+
+The time encoder normally sees `5` and `1`. It does **not** see the absolute event times `12` and `16`.
+
+### Why use elapsed time?
+
+Elapsed time answers a useful question directly:
+
+> How long ago did this event happen relative to the prediction being made?
+
+It also has a useful invariance. If every timestamp increases by the same constant, the elapsed time is unchanged:
+
+\[
+(17+100)-(12+100)=17-12=5.
+\]
+
+This also means elapsed time alone cannot identify hour of day, day of week, or season. Those require separate calendar features.
+
+### Units come from the dataset
+
+If timestamps are seconds, then \(\Delta=5\) means five seconds. If timestamps are days, it means five days. The formula itself does not identify the unit.
+
+For `tgbl-wiki` v2, the unit is verified as **relative elapsed seconds from the observation start**. The official archive spans `0..2,678,373`; TGB describes the dataset as covering one month, and py-tgb copies the raw timestamp column without rescaling. The span is `2,678,373 / 86,400 = 30.9996875` days. This conclusion is dataset-specific and must not be transferred to other TGB datasets without separate evidence.
+
+---
+
+## 2. Why not give the model only the number 5?
+
+We could pass the scalar `5` directly to a neural network. Instead, this implementation converts it into a vector such as:
+
+```text
+5  →  [0.284, 0.878, 0.999, ...]
+```
+
+Each position responds to elapsed time at a different speed. A useful analogy is a bank of clock hands:
+
+- a fast hand changes substantially over short intervals;
+- a medium hand changes over medium intervals;
+- a slow hand changes only over long intervals.
+
+Seeing all the hands gives the model a multiscale description of the same age.
+
+This vector is only a **representation**. It is not:
+
+- a decay function;
+- a recency score;
+- proof that the model uses time;
+- proof that older events receive less attention.
+
+The downstream network learns whether and how to use it.
+
+---
+
+## 3. Build one encoded feature step by step
+
+One coordinate of the encoder is:
+
+\[
+\phi_j(\Delta)=\cos(\omega_j\Delta+b_j).
+\]
+
+Do not read the full expression all at once. For one elapsed time and one coordinate, the code performs three small operations.
+
+### Step 1: multiply by a weight
+
+\[
+z_j=\omega_j\Delta
+\]
+
+The weight \(\omega_j\), pronounced “omega j,” controls how quickly this coordinate changes as elapsed time changes.
+
+### Step 2: add a bias
+
+\[
+a_j=z_j+b_j
+\]
+
+The bias \(b_j\) shifts the cosine wave. It is often called a phase shift.
+
+### Step 3: apply cosine
+
+\[
+\phi_j(\Delta)=\cos(a_j)
+\]
+
+The result is always between `-1` and `1`.
+
+### Numerical example
+
+Use an illustrative weight \(\omega=0.1\), bias \(b=0\), and age \(\Delta=5\):
+
+1. Multiply: \(0.1\times5=0.5\).
+2. Add the bias: \(0.5+0=0.5\).
+3. Apply cosine: \(\cos(0.5)\approx0.878\).
+
+So this one coordinate maps age `5` to approximately `0.878`.
+
+---
+
+## 4. From one feature to a vector of features
+
+The encoder repeats the same three operations with many different weights and biases.
+
+For a two-feature illustration:
+
+\[
+\omega=(1,0.1),\qquad b=(0,0).
+\]
+
+For the event of age \(5\):
+
+| Coordinate | Multiply | Cosine output |
+|---|---:|---:|
+| Fast: \(\omega_0=1\) | \(1\times5=5\) | \(\cos(5)\approx0.284\) |
+| Slow: \(\omega_1=0.1\) | \(0.1\times5=0.5\) | \(\cos(0.5)\approx0.878\) |
+
+The encoded vector is therefore:
+
+\[
+\boldsymbol{\phi}(5)\approx(0.284,0.878).
+\]
+
+For the more recent event of age \(1\):
+
+\[
+\boldsymbol{\phi}(1)=(\cos(1),\cos(0.1))\approx(0.540,0.995).
+\]
+
+In this particular example the more recent event has larger values. That is not a general rule. Cosine rises and falls repeatedly, so a larger feature value does not mean “more recent.”
+
+### Tensor shapes
+
+The training default is `d = 100` features per age.
+
+If an input tensor contains:
+
+- `B = 2` examples;
+- `L = 3` elapsed times per example;
+
+then its shape is `[2, 3]`. The encoder produces 100 features for each scalar, so the output shape is `[2, 3, 100]`.
+
+```text
+input:   2 examples × 3 ages
+output:  2 examples × 3 ages × 100 time features
+```
+
+The `unsqueeze(2)` in the implementation adds the final size-one axis needed by the linear layer. It does not alter the elapsed-time values.
+
+---
+
+## 5. What the code initializes
+
+The implementation is:
 
 ```python
 self.w = nn.Linear(1, time_dim)
 self.w.weight = nn.Parameter(
-    (torch.from_numpy(1 / 10 ** np.linspace(0, 9, time_dim, dtype=np.float32)))
-    .reshape(time_dim, -1)
+    (torch.from_numpy(1 / 10 ** np.linspace(0, 9, time_dim,
+                                           dtype=np.float32)))
+    .reshape(time_dim, 1)
 )
 self.w.bias = nn.Parameter(torch.zeros(time_dim))
-# forward: torch.cos(self.w(timestamps.unsqueeze(2)))
+
+# forward
+return torch.cos(self.w(timestamps.unsqueeze(2)))
 ```
 
-Mathematically, for feature `j = 0, …, d-1`,
+For the usual case \(d>1\), coordinate \(j\) starts with:
 
 \[
-\phi_j(\Delta)=\cos(\omega_j\Delta+b_j),\qquad
-\omega_j^{(0)}=10^{-9j/(d-1)},\quad b_j^{(0)}=0\quad(d>1).
+\omega_j^{(0)}=10^{-9j/(d-1)},\qquad b_j^{(0)}=0.
 \]
 
-`d=100` is the training-script default (`models/tgn/train.py`, `models/tgat/train.py`, `models/graphmixer/train.py`). There are **2d scalar encoder parameters**, weights and biases; when fixed, both have `requires_grad=False`. Initialization spans angular frequencies from `1` to `10^-9` radians per *input timestamp unit*, logarithmically spaced. A frequency `ω` has period `P=2π/|ω|` **input units**, not `1/ω` and not necessarily seconds: verify the dataset's timestamp units before interpreting a period. With `d=100`, adjacent frequencies differ by approximately `10^(9/99) ≈ 1.233`. At `Δ=0`, every coordinate is initially `1`. This is a learnable cosine basis initialized at geometrically spaced scales; unlike classical fixed Fourier features, TGN/TGAT can move the frequencies and phases during training. Fixed GraphMixer retains the same initialized basis. For `d=1`, the `linspace` initialization simply yields frequency `1`; use the general formula only for `d>1`.
+Here is what that means in plain language:
 
-**Example, two frequencies:** if `ω=(1,0.01)`, `b=(0,0)`, then `φ(0)=(1,1)`, `φ(10)=(cos 10, cos 0.1)`, and `φ(100)=(cos 100, cos 1)`. The slower component changes little at short intervals; the faster one varies rapidly. None of these coordinates means “recent” by itself.
+1. The first weight is `1`.
+2. The final weight is `0.000000001`, or \(10^{-9}\).
+3. The weights between them are evenly spaced on a logarithmic scale.
+4. Every bias begins at zero.
+5. At age zero, every feature begins at \(\cos(0)=1\).
 
-## 3. Why cosine? Intuition and the math
+For a small four-feature illustration, the initialized weights are:
 
-Imagine a bank of clocks: fast hands distinguish nearby events and slow hands distinguish events separated by large intervals. Concatenating them provides a multiscale description of an age. Log spacing spreads a limited number of coordinates over many orders of magnitude rather than concentrating all resolution at one scale. A downstream MLP or attention layer can combine these signals with node/edge features to *learn* a useful dependence on time.
+```text
+[1, 0.001, 0.000001, 0.000000001]
+```
 
-Useful properties and their qualifications:
+The real default uses 100 more closely spaced values over the same range.
 
-1. **Bounded features:** each coordinate lies in `[-1,1]`, avoiding a raw timestamp's unbounded magnitude. This does *not* guarantee stable gradients with respect to frequency when `Δ` is large.
-2. **Smoothness:** `∂φ_j/∂Δ = -ω_j sin(ω_jΔ+b_j)`. At initialization (`b=0`), `∂φ_j/∂Δ` is zero exactly at `Δ=0`; near zero, `cos(ωΔ) ≈ 1 - (ωΔ)^2/2`. Small ages can be difficult to distinguish with cosine-only, zero-phase features.
-3. **Trainable parameters:** `∂φ_j/∂ω_j = -Δ sin(ω_jΔ+b_j)` and `∂φ_j/∂b_j = -sin(ω_jΔ+b_j)`. Large input scales can produce highly oscillatory optimization; a fixed encoder avoids optimizing these parameters but downstream weights still learn how to use its output.
-4. **Not monotone:** `cos` repeats. A large age can map to the same value as a small one on one coordinate. Multiple frequencies may resolve ambiguities over a finite observed range, but there is no globally monotonic age representation or guaranteed unique mapping. If explicit monotone decay is desired, model it separately (e.g. `exp(-λΔ)`, with `λ≥0`).
-5. **Kernel viewpoint:** at initialization and zero phase, the feature inner product is `φ(Δ)·φ(Δ') = Σ_j cos(ω_jΔ)cos(ω_jΔ') = ½Σ_j[cos(ω_j(Δ-Δ'))+cos(ω_j(Δ+Δ'))]`. Thus this *cosine-only* representation is **not a strictly shift-invariant Fourier kernel**: the sum-of-ages term remains. Paired sine/cosine features at each frequency instead yield `cos(ω(Δ-Δ'))` via the angle-difference identity. Here the encoder is used as input to trained layers, not as a prescribed kernel.
+### Frequency versus period
 
-**Units and numerical precision matter.** Multiplying ages by `s` gives `cos((sω_j)Δ+b_j)`: for *fixed* weights, it shifts the effective periods by `1/s`. For trainable weights, the function class can in principle undo this by learning `ω'_j=ω_j/s`, so scaling is primarily an initialization/optimization/precision intervention, not a clean restriction to one “temporal resolution.” Converting seconds to days (`s=1/86400`) does not round timestamps into days or create a daily-bin representation. Very large floating-point phases can lose precision; very small phases make many coordinates nearly constant. Check the *distribution of actual input deltas* against `|sω_jΔ|`, not just the unit label.
-
-## 4. Where the encoding enters each model
-
-### TGAT: time-conditioned neighbor attention
-
-`models/tgat/tgat_components.py` calls the shared `TimeEncoder` with `parameter_requires_grad=True`. For a query node at time `t`, its time feature is `φ(0)`; for a sampled historical neighbor observed at `t_i`, the feature is `φ(t-t_i)`. In `models/tgn/tpnet_components.py:MultiHeadAttention`, roughly,
+A weight controls angular frequency. One cosine cycle takes:
 
 \[
-q=W_Q[\text{query node state}\;\Vert\;\phi(0)],\quad
-k_i=W_K[\text{neighbor state}\;\Vert\;\text{edge features}_i\;\Vert\;\phi(t-t_i)],
+P=\frac{2\pi}{|\omega|}
 \]
+
+input units.
+
+For example:
+
+| Weight \(\omega\) | Period \(P\) | Interpretation |
+|---:|---:|---|
+| `1` | about `6.28` units | changes quickly |
+| `0.1` | about `62.8` units | changes more slowly |
+| `0.001` | about `6,283` units | changes very slowly |
+
+The period is not \(1/\omega\), because cosine uses radians and a full cycle is \(2\pi\) radians.
+
+### Trainable and fixed versions
+
+The encoder contains `d` weights and `d` biases, for `2d` scalar parameters.
+
+- In TGN and TGAT, training can update both weights and biases.
+- In GraphMixer, this encoder is fixed at initialization.
+- In FixedEnc interventions, both weights and biases have gradients disabled.
+
+A fixed encoder still produces different features for different ages. “Fixed” does not mean “no time.”
+
+---
+
+## 6. Why cosine can help—and what it cannot guarantee
+
+### Bounded values
+
+Every feature stays between `-1` and `1`. This avoids passing a potentially very large raw timestamp directly downstream.
+
+### Multiple scales
+
+Fast and slow coordinates let downstream layers combine information across short and long intervals.
+
+### Smooth changes
+
+A small change in elapsed time normally produces a small change in a cosine feature. This can make gradual temporal patterns easier to learn.
+
+### But cosine repeats
+
+Cosine is periodic:
+
 \[
-a_i=\operatorname{softmax}_i(q^\top k_i/\sqrt{d_h}),\quad
-h=\sum_i a_i W_V[\text{neighbor state}\;\Vert\;\text{edge features}_i\;\Vert\;\phi(t-t_i)].
+\cos(0)=1,\qquad \cos(2\pi)=1,\qquad \cos(4\pi)=1.
 \]
 
-There are multiple heads and further residual, normalization, and merge layers. **The encoder does not directly assign higher weights to recent neighbors**: learned projections and context determine attention. TGAT has no persistent memory bank, but recursive historical-neighbor lookup and the `recent` sampler still carry temporal structure.
+One coordinate therefore maps multiple ages to the same value. Combining many frequencies can reduce ambiguity over a finite observed range, but it does not guarantee a globally unique encoding.
 
-### TGN: attention **and** memory messages
+### Cosine is not monotonic decay
 
-`models/tgn/tpnet_components.py:MemoryModel` uses the **same trainable encoder instance** in two paths:
+A larger age does not force a smaller feature. If the scientific hypothesis specifically requires influence to decrease with age, a function such as
 
-1. `GraphAttentionEmbedding` uses `φ(0)` for query nodes and `φ(t-t_i)` for their historical neighbors, similarly to TGAT.
-2. `compute_new_node_raw_messages` computes a separate age since the node memory's last update, `δ_u=t-last_update(u)`, and concatenates `[source memory, destination memory, φ(δ_u), edge features]`. A GRU updates node memory from selected stored messages. Source and destination directions compute their own intervals.
+\[
+g(\Delta)=\exp(-\lambda\Delta),\qquad \lambda\geq0,
+\]
 
-These are **different notions of time**: age of a sampled historical edge versus time since a particular node's memory update. Removing the TGN encoder affects both paths; freezing it preserves both. Memory update order and neighbor selection remain temporal under either ablation. The model computes embeddings before storing the current positive event's new messages (see `compute_src_dst_node_temporal_embeddings`).
+expresses that assumption more directly.
 
-### GraphMixer: fixed time features, learned mixing
+---
 
-`models/graphmixer/graphmixer_components.py` sets `parameter_requires_grad=False`, then combines `φ(t-t_i)` with edge features and applies a learned projection, MLP-Mixer layers, and pooling. Padding positions' time encodings are explicitly zero-masked. GraphMixer's separate node-encoder branch aggregates historical node features and does **not** receive these time encodings. “Fixed encoder” does **not** mean a time-independent model or a frozen downstream network.
+## 7. Follow one time feature through each model
 
-### Other variants and avoidable conflations
+The three models start with the same basic encoder but use its output differently.
 
-- `models/tpnet/tpnet_components.py` applies `log(Δ+1)` **before** the fixed cosine encoder, so its actual feature is `cos(ω log(Δ+1)+b)`. It is not directly comparable to an unlogged age encoder.
-- `models/components.py` contains a *different* PyG-style `TimeEncoder` with `nn.Linear(1, out_channels)` and default PyTorch initialization, used in a separate TGN/FederatedTGN path. Do not transfer the geometric-initialization claim to that class.
-- The vendored `src/TGB_TPNet/models/NAT.py:TimeEncode` is another implementation. Always identify the exact class and checkpoint/wrapper before comparing encoders.
+### TGAT: time features help compare historical neighbors
 
-## 5. Reading the repo's ablations correctly
+For a query at time \(t\):
 
-| Intervention | What changes | What remains |
-|---|---|---|
-| `tgn_fixed_enc`, `tgat_fixed_enc` | Training disables gradients for encoder weight **and** bias (`models/*_fixed_enc/patches/train_link_prediction.py`). | Geometric cosine features, neighbor sampling, downstream trained weights, and TGN memory remain. |
-| `tgn_no_enc`, `tgat_no_enc` | Training monkey-patches vendored `TimeEncoder.forward` to return zeros (`models/*_no_enc/patches/train_link_prediction.py`). | Time-based neighbor lookup/order and (for TGN) memory persist. **Evaluation currently does not reapply this zero-forward patch; see warning below.** |
-| `*_time_{hour,day,week,month}` | Training and `hpc/eval.py` multiply **encoder input** by `1/3600`, `1/86400`, `1/604800`, or `1/2592000`. | Other model inputs and the underlying event timestamps are not rescaled by this patch. No quantization is performed. |
-| TGN vs TGAT vs GraphMixer | Architecture, aggregation, and memory differ *along with* encoder settings. | They are **not** a controlled comparison of learnable versus fixed time encoding; use within-architecture variants for that question. |
+1. The query node receives \(\boldsymbol{\phi}(0)\).
+2. A historical neighbor seen at \(t_i\) receives \(\boldsymbol{\phi}(t-t_i)\).
+3. The neighbor's node state, edge features, and time features are concatenated.
+4. Learned attention layers compare the query with each historical neighbor.
+5. A weighted combination becomes the new representation.
 
-**Critical reproducibility warning:** `hpc/eval.py` maps `tgn_no_enc` and `tgat_no_enc` to ordinary TGN/TGAT wrappers and has a scaling patch, but **no zero-encoder evaluation patch**. The wrapper's normal `TimeEncoder.forward` is used after loading the *NoEnc* checkpoint. During zeroed training the encoder receives no useful gradient, so evaluation likely supplies its initialized cosine features to a network trained on zeros. The recorded `results/*_no_enc_*.json` therefore **must not be interpreted as a clean zero-encoder-at-test result** without confirming the exact execution path. Fix by applying the same zero-forward intervention for warmup *and* scoring, or by implementing a configurable encoder mode in the wrapper and testing the mode end-to-end. Merely clearing stored outputs before scoring is insufficient for TGN: warmup messages and memory states must also be recomputed. `modal/eval.py` also only enumerates the original model names in its dispatch, not the ablation variants. These observations come from code inspection, not an audit of remote run logs.
+```text
+historical time ti
+       │
+       ▼
+age Δ = t - ti
+       │
+       ▼
+cosine time vector φ(Δ)
+       │
+       ├── node features
+       ├── edge features
+       ▼
+learned attention
+       ▼
+neighbor contribution
+```
 
-## 6. What the current numbers do and do not show
+The encoder does not directly choose an attention weight. Learned matrices and the other features decide how age affects attention.
 
-The committed `results/*.json` on `tgbl-wiki` report approximately:
+TGAT has no persistent node-memory bank, but it still uses causal historical lookup and the default `recent` neighbor sampler. Those remain temporal signals even if the explicit encoder is zeroed.
 
-| Model | Standard MRR | Recency MRR |
-|---|---:|---:|
-| TGN | 0.6010 | 0.7892 |
-| TGN+FixedEnc | 0.6922 | 0.8036 |
-| TGAT | 0.5680 | 0.7729 |
-| TGAT+FixedEnc | 0.5863 | 0.7744 |
-| GraphMixer (fixed) | 0.5492 | 0.8208 |
-| TGN+NoEnc (evaluation caveat above) | 0.1856 | 0.6682 |
-| TGAT+NoEnc (evaluation caveat above) | 0.5601 | 0.7731 |
+### TGN: the same encoder is used in two places
 
-These support **the narrow observation** that the fixed-initialization encoder is competitive with a trained encoder in the recorded within-model comparisons. They do **not** establish that *all* time encoding is useless, that the trained encoder necessarily learns a recency preference, or that the TGN memory bank alone caused a particular metric difference. Results are from a single dataset; several JSONs have `seed: null`, while the NoEnc files say `seed: 0`. Verify matching checkpoints, train/validation negative sampling, hyperparameters, and evaluation settings before making causal claims. Inspect learned `ω,b` and controlled counterfactual predictions rather than inferring the mechanism solely from MRR.
+TGN has two distinct elapsed-time questions.
 
-**Metric distinction:** Standard MRR uses the TGB evaluation negatives; Recency MRR ranks the positive against a source's most recently visited **distinct** destinations before that event, excluding contemporaneous positives (`evaluate/negative_sampler.py`). There may be fewer than `K` available candidates. Changes in MRR reflect candidate-set composition as well as model behavior; a high Recency MRR does not by itself prove the encoder modeled elapsed time well.
+#### Path A: historical-neighbor age
 
-## 7. A rigorous research program
+As in TGAT, attention uses:
 
-1. **Verify the measurement pipeline first.** Record the exact training and eval encoder modes, checkpoint path/hash, seed, dataset timestamp units, and actual `Δ` distributions. Add an assertion/log at warmup and scoring that the intended mode is active. Unit-test zeros at both stages for NoEnc. Keep the input shape/dtype/device intact.
-2. **Matched interventions, within each architecture:** train from multiple seeds with learned cosine, fixed cosine, always-zero features, a learned scalar `log1p(Δ)`, and (optionally) fixed sine/cosine pairs or monotone decays. Keep feature dimensions and downstream parameter budgets matched (e.g., project scalar features to `d` dimensions) or explicitly report the mismatch. Apply identical transformations at train, validation, warmup, and test.
-3. **Control other time channels.** Compare `recent` and uniform historical sampling separately; for TGN, independently intervene on the message-path and attention-path encoder. Preserve causal neighbor cutoff. This helps distinguish memory, sampling, and encoding contributions.
-4. **Check scaling versus real temporal resolution.** Evaluate `sΔ` with train/eval consistency; also try true binning/quantization, which is a different experiment. Consider `log1p(Δ/c)` using a dataset-derived scale `c` (computed on training data only), then examine performance across short/medium/long age bins.
-5. **Measure mechanisms, not just headline MRR.** Plot histograms of training and test ages; compare initialized/final frequency magnitudes, implied periods, bias phases, encoder gradients, and output variance per dimension over observed ages. Sweep only a candidate edge's historical age in a controlled synthetic/history-preserving test and plot link-score changes; look for oscillation rather than assuming monotonic decay. Inspect attention conditioned on age while controlling node/edge identity; attention weight alone is not a causal attribution.
-6. **Report uncertainty and stratification.** Multiple seeds with paired confidence intervals, Return/Explore and activity-level strata, and matched negative candidate sets. Separate pure feature-removal effects from retraining effects (zero at inference only is an out-of-distribution stress test, not a substitute for retraining).
+\[
+\Delta_i=t-t_i.
+\]
 
-### Thought experiments to test your understanding
+This asks: **How old is this historical interaction at the query?**
 
-- If every timestamp is shifted by `+C`, what changes? For this relative-time encoder nothing, provided histories/order and numeric precision remain unchanged; a calendar-time feature would change.
-- If `Δ` doubles, must the attention weight fall? No. Cosine is periodic and the attention projections are learned.
-- If you freeze the encoder, is time removed? No: fixed `φ(Δ)` still varies with `Δ` and downstream layers still learn.
-- If TGN's message encoder is zeroed but attention's remains active, is that “NoEnc”? No; the paths carry distinct elapsed-time signals.
-- If performance is unchanged on TGAT with a correctly implemented zero encoder, does that prove timestamps are irrelevant? No: temporal neighbor selection and ordering remain, and the conclusion is conditional on dataset/task/evaluation.
+#### Path B: node-memory age
 
-## 8. Further reading and code map
+If node \(u\)'s memory was last updated at \(\tau_u\), a new memory message includes:
 
-- Xu et al., **Inductive Representation Learning on Temporal Graphs** (TGAT, ICLR 2020): functional time encoding and temporal attention; compare its theoretical construction with this implementation's specific cosine-only features.
-- Rossi et al., **Temporal Graph Networks for Deep Learning on Dynamic Graphs** (2020): messages, memory updates, temporal embeddings.
-- Cong et al., **Do We Really Need Complicated Model Architectures for Temporal Networks?** (GraphMixer, ICLR 2023): fixed temporal features and mixer aggregation.
-- `models/tgn/tpnet_components.py`: encoder, attention, neighbor sampler, both TGN time paths.
-- `models/tgat/tgat_components.py`, `models/graphmixer/graphmixer_components.py`: model-specific use.
-- `models/*_fixed_enc/patches/train_link_prediction.py`, `models/*_no_enc/patches/train_link_prediction.py`, `models/*_time_scale/patches/train_link_prediction.py`: training interventions.
-- `hpc/eval.py`, `models/tgn/model.py`, `models/tgat/model.py`, `evaluate/negative_sampler.py`, `results/`: evaluation implementation and evidence.
+\[
+\boldsymbol{\phi}(t-\tau_u).
+\]
+
+This asks: **How long has this node's stored state gone without an update?**
+
+These ages can differ. At query time `17`, a sampled neighbor from time `12` has age `5`, while a node last updated at time `9` has memory age `8`.
+
+Zeroing TGN's shared encoder affects both paths. Freezing preserves both paths but prevents their weights and biases from adapting. TGN's memory-update sequence and historical-neighbor selection remain temporal in either case.
+
+### GraphMixer: fixed time features enter a trainable mixer
+
+GraphMixer:
+
+1. computes \(\boldsymbol{\phi}(t-t_i)\) with fixed encoder parameters;
+2. concatenates it with edge features;
+3. masks padded positions;
+4. feeds the result into trainable projection and MLP-Mixer layers.
+
+Its separate historical node-feature branch does not receive these time features.
+
+“Fixed time encoder” therefore means only that the cosine weights and biases do not train. The rest of GraphMixer still learns.
+
+---
+
+## 8. Other temporal information does not disappear with NoEnc
+
+Time encoding is only one temporal channel.
+
+| Temporal channel | What it contributes | Present after zeroing the encoder? |
+|---|---|---:|
+| Causal cutoff | Only strictly earlier events may be used | Yes |
+| Recent-neighbor sampling | Prefers the latest available historical events | Yes |
+| Event order | Preserves interaction sequence | Yes |
+| TGN memory | Carries state through prior interactions | Yes |
+| Edge and node features | May correlate with temporal behavior | Yes |
+| Explicit cosine features | Represents numerical elapsed time | **No** |
+
+Therefore, NoEnc means “remove explicit cosine outputs,” not “remove all time from the model.”
+
+---
+
+## 9. Understand the repository's interventions
+
+### Learned cosine: baseline TGN and TGAT
+
+The encoder starts with geometrically spaced weights, then training may change its weights and biases.
+
+### FixedEnc
+
+`models/tgn_fixed_enc/` and `models/tgat_fixed_enc/` disable gradients for both encoder weights and biases.
+
+What changes:
+
+- encoder parameters cannot adapt.
+
+What remains:
+
+- nonconstant cosine time features;
+- trainable downstream layers;
+- temporal neighbor sampling;
+- TGN memory.
+
+### Constant-input
+
+`models/tgn_constant_input/`, `models/tgat_constant_input/`, and `models/graphmixer_constant_input/` replace the age-dependent output with the explicitly learnable constant vector `1 + b`, where `b` is the existing time-encoder bias. It starts at the baseline value `φ(0) = 1` and has unit gradient with respect to `b`. The frequency weights remain present but inactive because age variation is removed. We do not use `cos(b)`: at the zero initialization its derivative is zero, which would accidentally freeze the condition at all ones. For GraphMixer, the normally fixed bias is explicitly trainable in this condition. This separates variation with elapsed time from the availability of a learned constant feature vector without adding parameters.
+
+### NoEnc
+
+`models/tgn_no_enc/`, `models/tgat_no_enc/`, and `models/graphmixer_no_enc/` replace the encoder output with zeros of the same shape, dtype, and device.
+
+What changes:
+
+- downstream layers receive no numerical elapsed-time feature from this encoder.
+
+What remains:
+
+- causal history;
+- event order;
+- recent-neighbor sampling;
+- TGN memory and its update order.
+
+Historical NoEnc result files are invalid because the intervention was not preserved correctly during old training/evaluation paths. They remain quarantined in `evidence/results/registry.json`. Only newly trained checkpoints with complete provenance may be used.
+
+### Continuous time scaling
+
+The `*_time_{hour,day,week,month}` variants multiply the encoder input by a scale \(s\):
+
+\[
+\Delta\longrightarrow s\Delta.
+\]
+
+The resulting feature is:
+
+\[
+\phi_j(s\Delta)=\cos(\omega_j s\Delta+b_j).
+\]
+
+For a fixed encoder this changes the effective period. For a trainable encoder, training could theoretically compensate by changing \(\omega_j\), although optimization is not guaranteed to do so.
+
+Scaling by `1/86400` does **not** round events into days. Sub-day differences remain continuous.
+
+### Discrete binning
+
+Binning is a different intervention:
+
+\[
+\Delta\longrightarrow \left\lfloor\frac{\Delta}{W}\right\rfloor.
+\]
+
+With width \(W\), all ages in the same interval receive the same integer bin. Unlike continuous scaling, this intentionally discards within-bin differences.
+
+Do not describe scaling and binning as the same experiment.
+
+---
+
+## 10. A simple scaling example
+
+Assume only for this example that timestamps are seconds.
+
+Take:
+
+- age \(\Delta=3600\) seconds;
+- weight \(\omega=1\);
+- bias \(b=0\).
+
+Without scaling, cosine receives an angle of `3600` radians:
+
+\[
+\cos(1\times3600).
+\]
+
+With hour scaling \(s=1/3600\), cosine receives an angle of `1` radian:
+
+\[
+\cos\left(1\times\frac{3600}{3600}\right)=\cos(1).
+\]
+
+This changes how quickly the initialized feature oscillates over the observed data. It does not alter event order, neighbor selection, or the underlying timestamps.
+
+---
+
+## 11. How to interpret evaluation metrics
+
+### Standard MRR
+
+Standard MRR uses the TGB-provided negative candidates.
+
+### Frozen Recency MRR
+
+Frozen Recency uses candidate history available through training and validation. Test events do not expand the candidate history.
+
+### Online Recency MRR
+
+Online Recency additionally incorporates strictly earlier test timestamp groups. The current timestamp group remains invisible until every event in that group has been scored.
+
+### Matched-positive Standard MRR
+
+The evaluation also reports Standard MRR restricted to positives eligible under each Recency policy. This aligns which positives are included, but it does not make Standard and Recency candidate distributions equivalent.
+
+A high Recency MRR does not by itself prove that the cosine encoder learned elapsed time. It may also reflect:
+
+- candidate-set composition;
+- repeated destinations;
+- temporal neighbor sampling;
+- memory;
+- node or edge features.
+
+---
+
+## 12. What the historical results do and do not establish
+
+The repository preserves exploratory results under `evidence/results/`. Their validity classifications are in `evidence/results/registry.json`.
+
+Some old NoEnc, TGAT FixedEnc, and continuous-scaling results are classified invalid because their interventions were missing or applied only during evaluation. They must not support scientific claims.
+
+The valid exploratory evidence is still insufficient to conclude that:
+
+- time encoding is useless;
+- trained frequencies represent recency;
+- memory explains all performance;
+- one time scale is optimal;
+- behavior generalizes beyond one dataset and seed.
+
+Those conclusions require matched training, multiple actual seeds, intervention parity, complete coverage, checkpoint provenance, and uncertainty estimates.
+
+---
+
+## 13. Optional deeper math
+
+You can understand the implementation without this section. It is included for mechanism analysis.
+
+### How output changes with age
+
+For
+
+\[
+\phi_j(\Delta)=\cos(\omega_j\Delta+b_j),
+\]
+
+the derivative with respect to age is:
+
+\[
+\frac{\partial\phi_j}{\partial\Delta}
+=-\omega_j\sin(\omega_j\Delta+b_j).
+\]
+
+This says:
+
+- larger \(|\omega_j|\) can make a coordinate change faster;
+- the rate also depends on the current phase;
+- at initialization, with \(b_j=0\), the age derivative is zero exactly at \(\Delta=0\).
+
+Near zero phase:
+
+\[
+\cos(\omega_j\Delta)\approx1-\frac{(\omega_j\Delta)^2}{2}.
+\]
+
+So a slow coordinate can be nearly constant over short gaps.
+
+### How training changes weights and biases
+
+The parameter derivatives are:
+
+\[
+\frac{\partial\phi_j}{\partial\omega_j}
+=-\Delta\sin(\omega_j\Delta+b_j),
+\]
+
+\[
+\frac{\partial\phi_j}{\partial b_j}
+=-\sin(\omega_j\Delta+b_j).
+\]
+
+The downstream loss supplies another multiplier through backpropagation. Large elapsed times can therefore produce large or highly oscillatory frequency gradients. This is one reason input units and numerical scale matter.
+
+### Why cosine-only is not the usual shift-invariant Fourier pair
+
+At zero bias, the inner product between two encoded ages contains:
+
+\[
+\cos(\omega\Delta)\cos(\omega\Delta')
+=\frac{1}{2}\left[
+\cos(\omega(\Delta-\Delta'))+
+\cos(\omega(\Delta+\Delta'))
+\right].
+\]
+
+The second term depends on the sum of the ages. Paired sine and cosine features instead satisfy:
+
+\[
+\cos(\omega\Delta)\cos(\omega\Delta')+
+\sin(\omega\Delta)\sin(\omega\Delta')
+=\cos(\omega(\Delta-\Delta')).
+\]
+
+This repository uses cosine-only features as inputs to learned layers, not as a prescribed kernel.
+
+---
+
+## 14. Common misunderstandings
+
+### “A larger cosine value means a more recent event.”
+
+No. Cosine repeats and is not monotonic.
+
+### “FixedEnc removes time.”
+
+No. It preserves a changing function of elapsed time but prevents encoder parameters from training.
+
+### “NoEnc removes all temporal information.”
+
+No. Causal history, order, recent sampling, and TGN memory remain.
+
+### “Dividing seconds by 86,400 creates daily bins.”
+
+No. It changes units continuously. Binning requires an operation such as `floor(Δ / W)`.
+
+### “If MRR does not change, timestamps are irrelevant.”
+
+No. The result is conditional on the architecture, dataset, candidate task, intervention correctness, and other remaining temporal channels.
+
+### “TGN, TGAT, and GraphMixer isolate learned versus fixed encoding.”
+
+No. They differ in memory and aggregation as well as encoder behavior. Use within-architecture interventions for causal comparisons.
+
+---
+
+## 15. Code map
+
+- `models/tgn/tpnet_components.py`: encoder, attention, neighbor sampling, and both TGN time paths.
+- `models/tgat/tgat_components.py`: TGAT construction using the shared encoder.
+- `models/graphmixer/graphmixer_components.py`: fixed encoder and mixer input path.
+- `models/*_fixed_enc/patches/train_link_prediction.py`: fixed-parameter interventions.
+- `models/*_no_enc/patches/train_link_prediction.py`: zero-output interventions.
+- `models/*_time_scale/patches/train_link_prediction.py`: continuous scaling interventions.
+- `hpc/eval.py`: evaluation-time intervention restoration and metric generation.
+- `evaluate/negative_sampler.py`: frozen and online Recency candidate construction.
+- `docs/EXPERIMENT_PROTOCOL.md`: causal history and reporting requirements.
+- `evidence/results/registry.json`: historical artifact validity classifications.
+
+### Related but different encoders
+
+- `models/tpnet/tpnet_components.py` applies `log(Δ + 1)` before a fixed cosine encoder.
+- `models/components.py` contains a separate PyG-style encoder with default linear-layer initialization.
+- `src/TGB_TPNet/models/NAT.py:TimeEncode` is another implementation.
+
+Do not transfer claims between these classes without checking the exact model and checkpoint.
+
+---
+
+## 16. Further reading
+
+- Xu et al., **Inductive Representation Learning on Temporal Graphs** (TGAT, ICLR 2020).
+- Rossi et al., **Temporal Graph Networks for Deep Learning on Dynamic Graphs** (2020).
+- Cong et al., **Do We Really Need Complicated Model Architectures for Temporal Networks?** (GraphMixer, ICLR 2023).
+
+When comparing the papers with this project, use the behavior of the exact implementation rather than assuming every class follows the paper identically.

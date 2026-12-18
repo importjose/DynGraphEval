@@ -43,6 +43,16 @@ PATIENCE="${PATIENCE:-5}"
 
 # Safe job ID — $SLURM_JOB_ID is undefined when running outside SLURM
 JOB_ID="${SLURM_JOB_ID:-local}"
+RUN_MANIFEST=""
+
+_mark_attempt_failed() {
+    local exit_code=$?
+    if [[ $exit_code -ne 0 && -n "${RUN_MANIFEST:-}" && -f "$RUN_MANIFEST" ]]; then
+        "$PYTHON" "$REPO_DIR/scripts/provenance.py" fail \
+            --manifest "$RUN_MANIFEST" --exit-code "$exit_code" || true
+    fi
+}
+trap _mark_attempt_failed EXIT
 
 # ── Per-job working copy of src/TGB_TPNet ─────────────────────────────────────
 # _apply_patches() writes model-specific files into the repo working dir.
@@ -77,11 +87,25 @@ hpc_train() {
     # Tee to a second file with full context in the name.
     local TIMESTAMP
     TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
-    local LOG_FILE="$OUTPUTS_DIR/${MODEL}_seed${SEED}_${DATASET}_${TIMESTAMP}_${JOB_ID}.log"
+    RUN_DIR="$DATA_DIR/runs/$DATASET/$MODEL/seed${SEED}/${JOB_ID}"
+    RUN_CHECKPOINT="$RUN_DIR/checkpoint.pkl"
+    RUN_METRICS="$RUN_DIR/metrics.json"
+    RUN_MANIFEST="$RUN_DIR/manifest.json"
+    mkdir -p "$RUN_DIR"
+    local LOG_FILE="$RUN_DIR/run.log"
     exec > >(tee -a "$LOG_FILE") 2>&1
     echo "[log] $LOG_FILE"
 
+    "$PYTHON" "$REPO_DIR/scripts/provenance.py" init \
+        --manifest "$RUN_MANIFEST" --dataset "$DATASET" --variant "$MODEL" \
+        --seed "$SEED" --run-id "$JOB_ID"
+
     _setup_job_repo
+    # Every attempt gets private trainer state. Baseline wrappers otherwise
+    # point saved_models at a shared directory and can load another seed/model.
+    mkdir -p "$RUN_DIR/trainer"
+    rm -rf "$JOB_REPO_DIR/saved_models"
+    ln -s "$RUN_DIR/trainer" "$JOB_REPO_DIR/saved_models"
 
     echo "========================================================"
     echo "[train] Job $JOB_ID on $(hostname)"
@@ -97,8 +121,21 @@ hpc_train() {
         --patience        "$PATIENCE" \
         --repo_dir        "$JOB_REPO_DIR" \
         --datasets_cache  "$DATASETS_DIR" \
-        --checkpoints_dir "$CHECKPOINTS_DIR/$MODEL" \
+        --checkpoints_dir "$RUN_DIR/checkpoints" \
         "${EXTRA_ARGS[@]}"
+
+    local TRAINER_CHECKPOINT="$RUN_DIR/checkpoints/$DATASET/run${SEED}.pkl"
+    if [[ ! -f "$TRAINER_CHECKPOINT" ]]; then
+        echo "ERROR: expected checkpoint not found: $TRAINER_CHECKPOINT" >&2
+        return 1
+    fi
+    cp "$TRAINER_CHECKPOINT" "$RUN_CHECKPOINT"
+    "$PYTHON" "$REPO_DIR/scripts/provenance.py" finalize \
+        --manifest "$RUN_MANIFEST" --checkpoint "$RUN_CHECKPOINT" \
+        --actual-seed "$SEED"
+    # Preserve an immutable training-only receipt before evaluation appends its
+    # own dataset/protocol/artifact metadata to manifest.json.
+    cp "$RUN_MANIFEST" "$RUN_DIR/training_manifest.json"
 }
 
 hpc_eval() {
@@ -108,14 +145,27 @@ hpc_eval() {
     echo "[eval]  Job $JOB_ID | model=$MODEL  dataset=$DATASET  seed=$SEED"
     echo "========================================================"
 
+    : "${RUN_CHECKPOINT:?hpc_train must run before hpc_eval}"
+    local EVAL_EXTRA_ARGS=()
+    if [[ -n "${MAX_TEST_EVENTS:-}" ]]; then
+        EVAL_EXTRA_ARGS+=(--max_test_events "$MAX_TEST_EVENTS")
+    fi
+    if [[ -n "${MAX_TRAIN_EVENTS:-}" ]]; then
+        EVAL_EXTRA_ARGS+=(--max_train_events "$MAX_TRAIN_EVENTS")
+    fi
+    if [[ -n "${MAX_VAL_EVENTS:-}" ]]; then
+        EVAL_EXTRA_ARGS+=(--max_val_events "$MAX_VAL_EVENTS")
+    fi
     "$PYTHON" "$REPO_DIR/hpc/eval.py" \
         --model            "$MODEL" \
+        --checkpoint       "$RUN_CHECKPOINT" \
+        --output           "$RUN_METRICS" \
         --dataset          "$DATASET" \
         --seed             "$SEED" \
         --datasets_dir     "$DATASETS_DIR" \
-        --checkpoints_dir  "$CHECKPOINTS_DIR" \
         --results_dir      "$RESULTS_DIR" \
-        --neg_cache_dir    "$NEG_CACHE_DIR"
+        --neg_cache_dir    "$NEG_CACHE_DIR" \
+        "${EVAL_EXTRA_ARGS[@]}"
 
     _cleanup_job_repo
 }

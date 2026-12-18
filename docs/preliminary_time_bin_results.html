@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Preliminary Elapsed-Time Bin Results</title>
+<style>
+@page{size:Letter;margin:.62in}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#172238;font-size:11pt;line-height:1.45}.slice{break-after:page;min-height:9.35in;position:relative}.slice:last-child{break-after:auto}.cover{display:flex;flex-direction:column;justify-content:center}.label{display:inline-block;width:max-content;background:#176fa9;color:white;border-radius:16px;padding:4px 12px;font-size:9pt;font-weight:750;text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px}h1{font-size:34pt;line-height:1.08;color:#12213f;letter-spacing:-1px;margin:0 0 12px}h2{font-size:24pt;line-height:1.12;color:#173f70;letter-spacing:-.4px;margin:0 0 9px}h3{font-size:14pt;color:#25577f;margin:17px 0 7px}.lead{font-size:15pt;color:#526176;margin:0 0 24px}.question{font-size:17pt;color:#536277;margin:0 0 20px}.callout{background:#eef7fd;border-left:6px solid #1976b8;border-radius:5px;padding:14px 16px;margin:15px 0}.warning{background:#fff6e4;border-left-color:#d58a12}.answer{background:#eaf7ef;border:1px solid #b7ddc6;border-radius:9px;padding:14px 16px;margin:16px 0;font-size:14pt}.formula{text-align:center;border:2px solid #d6e4f1;border-radius:10px;padding:15px;font-size:19pt;font-weight:700;margin:18px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.card{border:1px solid #d6dfe9;border-radius:9px;padding:14px;background:white}.big{display:block;color:#116da9;font-weight:750;font-size:27pt;line-height:1.1}.muted{color:#647286}.small{font-size:9pt;color:#667489}table{width:100%;border-collapse:collapse;margin:13px 0;font-size:10.5pt;break-inside:avoid}th{background:#173f70;color:white;text-align:left;padding:8px}td{padding:7px 8px;border-bottom:1px solid #dbe3ec}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}tr.best td{background:#e8f5ed;font-weight:700}.steps{counter-reset:item;list-style:none;padding:0;margin:15px 0}.steps li{counter-increment:item;position:relative;padding:8px 0 8px 42px;margin:3px 0}.steps li:before{content:counter(item);position:absolute;left:0;top:5px;width:28px;height:28px;border-radius:50%;background:#1976b8;color:white;text-align:center;line-height:28px;font-weight:700}.barrow{display:grid;grid-template-columns:65px 1fr 55px;gap:8px;align-items:center;margin:10px 0}.track{height:18px;background:#edf1f5;border-radius:9px;overflow:hidden}.bar{height:100%;background:linear-gradient(90deg,#2788c7,#6fc0df);border-radius:9px}.coarse{background:linear-gradient(90deg,#cf8724,#e8b65d)}.pagefoot{position:absolute;bottom:0;left:0;right:0;border-top:1px solid #dce3eb;padding-top:7px;color:#7a8695;font-size:8.5pt}.arrow{font-size:20pt;color:#1a74ae;text-align:center}.tag{display:inline-block;background:#e9eef4;border-radius:12px;padding:3px 9px;font-size:9pt;font-weight:650}.statusline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}.statusline div{padding:9px;text-align:center;border-radius:7px;background:#e9f6ee;font-weight:650}.statusline .open{background:#fff1d7;color:#7a5200}ul{padding-left:22px}li{margin:7px 0}
+</style></head><body>
+
+<section class="slice cover">
+<div class="label">Beginner-friendly results report</div>
+<h1>Elapsed-Time Binning,<br>One Slice at a Time</h1>
+<p class="lead">A simple guide to what was binned, how many bins were created, and what happened to model performance.</p>
+<div class="callout"><b>Dataset:</b> tgbl-wiki &nbsp;·&nbsp; <b>Architectures:</b> TGN, TGAT, GraphMixer &nbsp;·&nbsp; <b>Current stage:</b> seed 0</div>
+<div class="grid">
+<div class="card"><span class="big">7 slices</span>Each page answers one question.</div>
+<div class="card"><span class="big">9 / 12</span>Seed-0 bin cells complete.</div>
+</div>
+<div class="callout warning"><b>Preliminary:</b> TGN day, week, and month remain incomplete. Seeds 1 and 2 are needed for final statistical claims.</div>
+<div class="pagefoot">Preliminary elapsed-time bin results · primary comparisons are within architecture</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 1 · The basic idea</div>
+<h2>What are we binning?</h2>
+<p class="question">We bin the <b>age of a historical interaction</b>, not the event timestamps themselves.</p>
+<ol class="steps"><li>Take the current event time.</li><li>Subtract the time of a historical interaction.</li><li>Divide that elapsed age by the selected width.</li><li>Round down to obtain an integer bin index.</li></ol>
+<div class="formula">bin index = floor(elapsed age ÷ bin width)</div>
+<h3>Example: a historical interaction is 5.5 hours old</h3>
+<table><thead><tr><th>Width setting</th><th>Calculation</th><th class="num">Resulting bin</th></tr></thead><tbody>
+<tr><td>Hour</td><td>floor(5.5 ÷ 1 hour)</td><td class="num"><b>5</b></td></tr>
+<tr><td>Day</td><td>floor(5.5 ÷ 24 hours)</td><td class="num"><b>0</b></td></tr>
+<tr><td>Week</td><td>floor(5.5 ÷ 168 hours)</td><td class="num"><b>0</b></td></tr>
+<tr><td>Month</td><td>floor(5.5 ÷ 720 hours)</td><td class="num"><b>0</b></td></tr>
+</tbody></table>
+<div class="answer"><b>Key point:</b> hour, day, week, and month are four separate experimental settings. They do <em>not</em> mean there are only four bins.</div>
+<div class="pagefoot">Next: count the bins created by each setting</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 2 · Bin counts</div>
+<h2>How many bins do we have?</h2>
+<p class="question">The answer depends on the width and the observed age range.</p>
+<table><thead><tr><th>Width</th><th class="num">Training: range (used)</th><th class="num">Validation: range (used)</th><th class="num">Test: range (used)</th></tr></thead><tbody>
+<tr class="best"><td>Hour</td><td class="num">0–515 (510)</td><td class="num">0–615 (605)</td><td class="num">0–741 (725)</td></tr>
+<tr><td>Day</td><td class="num">0–21 (22)</td><td class="num">0–25 (26)</td><td class="num">0–30 (31)</td></tr>
+<tr><td>Week</td><td class="num">0–3 (4)</td><td class="num">0–3 (4)</td><td class="num">0–4 (5)</td></tr>
+<tr><td>Month</td><td class="num">0 only (1)</td><td class="num">0 only (1)</td><td class="num">0–1 (2)</td></tr>
+</tbody></table>
+<div class="callout"><b>How to read “0–741 (725)”:</b> indices range from 0 through 741, giving 742 possible integer positions. Only 725 of those integers actually occur; 17 are empty. Counts are computed separately for each split and are not added together.</div>
+<div class="grid">
+<div class="card"><span class="big">725</span>Hour indices are occupied in the test histories.</div>
+<div class="card"><span class="big">31</span>Day indices are occupied in the test histories.</div>
+<div class="card"><span class="big">5</span>Week indices are occupied in the test histories.</div>
+<div class="card"><span class="big">2*</span>Month indices are technically occupied in test.</div>
+</div>
+<div class="callout warning"><b>*Month needs context:</b> only 27 of 870,675 valid test ages enter month bin 1. The other 99.997% enter bin 0. Training sees only month bin 0.</div>
+<p class="small">Maximum observed test historical-neighbor age: 2,668,028 seconds (30.88 days). “Occupied” means at least one age received the index. The index enters a cosine encoder; it is not an independent learned lookup-table embedding.</p>
+<div class="pagefoot">Next: see where the elapsed ages are concentrated</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 3 · Data distribution</div>
+<h2>Where do historical ages fall?</h2>
+<p class="question">Most ages are recent, but there is a long tail across the full month.</p>
+<table><thead><tr><th>Percentile</th><th class="num">Elapsed age</th><th>Plain-language reading</th></tr></thead><tbody>
+<tr><td>10%</td><td class="num">13.5 minutes</td><td>Very recent</td></tr><tr><td>25%</td><td class="num">1.53 hours</td><td>Within a few hours</td></tr><tr class="best"><td>50%</td><td class="num">16.1 hours</td><td>Half are younger than one day</td></tr><tr><td>75%</td><td class="num">2.22 days</td><td>Short multi-day history</td></tr><tr><td>90%</td><td class="num">6.09 days</td><td>Still within one week</td></tr><tr><td>99%</td><td class="num">20.1 days</td><td>Long tail</td></tr>
+</tbody></table>
+<h3>How much gets collapsed into bin 0?</h3>
+<div class="barrow"><b>Hour</b><div class="track"><div class="bar" style="width:21.2%"></div></div><b>21.2%</b></div>
+<div class="barrow"><b>Day</b><div class="track"><div class="bar" style="width:59.7%"></div></div><b>59.7%</b></div>
+<div class="barrow"><b>Week</b><div class="track"><div class="bar coarse" style="width:91.6%"></div></div><b>91.6%</b></div>
+<div class="barrow"><b>Month</b><div class="track"><div class="bar coarse" style="width:99.997%"></div></div><b>100%</b></div>
+<div class="answer"><b>Meaning:</b> hour bins preserve many distinctions. Week and month bins make nearly all recent history look the same.</div>
+<div class="pagefoot">Next: connect this collapse to TGAT performance</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 4 · TGAT result</div>
+<h2>What happened in TGAT?</h2>
+<p class="question">Performance falls as bins become coarser.</p>
+<table><thead><tr><th>Bin width</th><th class="num">Standard MRR</th><th class="num">Frozen Recency</th><th class="num">Online Recency</th></tr></thead><tbody>
+<tr class="best"><td>Hour</td><td class="num">0.6251</td><td class="num">0.8180</td><td class="num">0.8056</td></tr><tr><td>Day</td><td class="num">0.5119</td><td class="num">0.7784</td><td class="num">0.7623</td></tr><tr><td>Week</td><td class="num">0.3904</td><td class="num">0.7093</td><td class="num">0.6988</td></tr><tr><td>Month</td><td class="num">0.3683</td><td class="num">0.6828</td><td class="num">0.6735</td></tr>
+</tbody></table>
+<h3>Standard MRR</h3>
+<div class="barrow"><b>Hour</b><div class="track"><div class="bar" style="width:96%"></div></div><b>.6251</b></div><div class="barrow"><b>Day</b><div class="track"><div class="bar" style="width:79%"></div></div><b>.5119</b></div><div class="barrow"><b>Week</b><div class="track"><div class="bar coarse" style="width:60%"></div></div><b>.3904</b></div><div class="barrow"><b>Month</b><div class="track"><div class="bar coarse" style="width:57%"></div></div><b>.3683</b></div>
+<div class="grid"><div class="card"><span class="big">−0.2568</span>Hour-to-month change in Standard MRR.</div><div class="card"><span class="big">Hour wins</span>On all three metrics.</div></div>
+<div class="answer"><b>Reading:</b> TGAT benefits from retaining distinctions at the scale of hours. Week and month widths discard too much temporal detail.</div>
+<div class="pagefoot">Seed 0 only · next: GraphMixer and current TGN result</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 5 · Other architectures</div>
+<h2>What happened in GraphMixer and TGN?</h2>
+<h3>GraphMixer</h3>
+<table><thead><tr><th>Bin width</th><th class="num">Standard</th><th class="num">Frozen</th><th class="num">Online</th></tr></thead><tbody>
+<tr class="best"><td>Hour</td><td class="num">0.5322</td><td class="num">0.8103</td><td class="num">0.7970</td></tr><tr><td>Day</td><td class="num">0.4363</td><td class="num">0.7716</td><td class="num">0.7570</td></tr><tr><td>Week</td><td class="num">0.3651</td><td class="num">0.7133</td><td class="num">0.7034</td></tr><tr><td>Month</td><td class="num">0.3676</td><td class="num">0.7006</td><td class="num">0.6925</td></tr>
+</tbody></table>
+<div class="answer"><b>GraphMixer repeats the pattern:</b> hour is strongest; day loses performance; week and month are weakest.</div>
+<h3>TGN — currently available</h3>
+<table><thead><tr><th>Bin width</th><th class="num">Standard</th><th class="num">Frozen</th><th class="num">Online</th></tr></thead><tbody><tr class="best"><td>Hour</td><td class="num">0.6690</td><td class="num">0.8129</td><td class="num">0.8013</td></tr></tbody></table>
+<div class="statusline"><div>Hour ✓</div><div class="open">Day pending</div><div class="open">Week pending</div><div class="open">Month pending</div></div>
+<div class="callout warning"><b>Do not infer TGN's width trend yet.</b> Only its hour result is complete.</div>
+<div class="pagefoot">Next: compare hour bins with original continuous encoding</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 6 · Original baseline comparison</div>
+<h2>Is binning better than no binning?</h2>
+<p class="question">The answer differs by architecture.</p>
+<h3>TGAT</h3>
+<table><thead><tr><th>Encoding</th><th class="num">Standard</th><th class="num">Frozen</th><th class="num">Online</th></tr></thead><tbody><tr><td>Learned continuous</td><td class="num">0.5760</td><td class="num">0.7764</td><td class="num">0.7694</td></tr><tr class="best"><td>Fixed continuous</td><td class="num">0.6335</td><td class="num">0.8218</td><td class="num">0.8112</td></tr><tr><td>Hour bin</td><td class="num">0.6251</td><td class="num">0.8180</td><td class="num">0.8056</td></tr></tbody></table>
+<div class="callout"><b>TGAT:</b> hour binning beats learned continuous by +0.0491 Standard MRR and comes within 0.0084 of fixed continuous.</div>
+<h3>GraphMixer</h3>
+<table><thead><tr><th>Encoding</th><th class="num">Standard</th><th class="num">Frozen</th><th class="num">Online</th></tr></thead><tbody><tr class="best"><td>Continuous</td><td class="num">0.5762</td><td class="num">0.8186</td><td class="num">0.8066</td></tr><tr><td>Hour bin</td><td class="num">0.5322</td><td class="num">0.8103</td><td class="num">0.7970</td></tr></tbody></table>
+<div class="callout"><b>GraphMixer:</b> continuous remains better. Hour binning loses 0.0440 Standard MRR but only about 0.009 on Recency.</div>
+<div class="answer"><b>Answer:</b> hour binning helps TGAT relative to its learned continuous encoder, but it does not universally improve every architecture.</div>
+<div class="pagefoot">Comparisons are descriptive seed-0 findings</div>
+</section>
+
+<section class="slice">
+<div class="label">Slice 7 · Put it together</div>
+<h2>What can we conclude so far?</h2>
+<ul>
+<li><b>Hour is the strongest completed discrete width.</b></li>
+<li><b>Coarser bins erase useful differences:</b> 91.6% of test neighbor ages enter week bin 0 and 99.997% enter month bin 0.</li>
+<li><b>Month is functionally close to constant time</b> on this approximately 31-day dataset.</li>
+<li><b>The effect is architecture-dependent:</b> TGAT hour bins are highly competitive; GraphMixer continuous remains better.</li>
+<li><b>Standard MRR is more sensitive</b> to width than the two Recency metrics.</li>
+</ul>
+<div class="formula" style="font-size:16pt">more temporal detail &nbsp;→&nbsp; more useful distinctions &nbsp;→&nbsp; generally better performance</div>
+<h3>What remains before final claims?</h3>
+<ol class="steps"><li>Complete TGN day, week, and month for seed 0.</li><li>Complete all conditions for seeds 1 and 2.</li><li>Calculate paired differences and uncertainty intervals.</li><li>Make primary claims within each architecture.</li></ol>
+<div class="callout warning"><b>Bottom line:</b> this is a strong seed-0 pattern and a plausible mechanism, not yet a final multi-seed conclusion.</div>
+<div class="pagefoot">End of preliminary learning-slice report</div>
+</section>
+</body></html>

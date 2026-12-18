@@ -3,9 +3,9 @@ Backfill existing eval result JSONs into MLflow.
 
 Usage:
     python scripts/backfill_mlflow.py
-    python scripts/backfill_mlflow.py --results-dir results --tracking-uri mlruns
+    python scripts/backfill_mlflow.py --results-dir evidence/results --tracking-uri mlruns
 
-Each JSON in results/ becomes one MLflow run in the 'dyngrapheval-eval' experiment.
+Only registry entries classified as valid are backfilled by default.
 The run start time is parsed from the filename timestamp (YYYYMMDD_HHMMSS).
 """
 
@@ -58,14 +58,14 @@ def _parse_filename(name: str):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results-dir",  default="results",
-                        help="Directory containing eval JSON files (default: results/)")
+    parser.add_argument("--results-dir", default="evidence/results",
+                        help="Directory containing eval JSON files and registry.json")
     parser.add_argument("--tracking-uri", default="sqlite:///mlflow.db",
                         help="MLflow tracking URI (default: sqlite:///mlflow.db)")
     parser.add_argument("--experiment",   default="dyngrapheval-eval",
                         help="MLflow experiment name")
-    parser.add_argument("--default-seed", type=int, default=0,
-                        help="Seed to use when not inferable from filename (default: 0)")
+    parser.add_argument("--include-invalid", action="store_true",
+                        help="Also backfill artifacts classified invalid (never unclassified)")
     args = parser.parse_args()
 
     if not os.path.isdir(args.results_dir):
@@ -74,9 +74,19 @@ def main():
     mlflow.set_tracking_uri(args.tracking_uri)
     mlflow.set_experiment(args.experiment)
 
-    jsons = sorted(f for f in os.listdir(args.results_dir) if f.endswith(".json"))
+    registry_path = os.path.join(args.results_dir, "registry.json")
+    try:
+        with open(registry_path) as f:
+            registry = json.load(f)["artifacts"]
+    except (OSError, ValueError, KeyError) as exc:
+        sys.exit(f"ERROR: valid result registry required at {registry_path}: {exc}")
+
+    jsons = sorted(
+        name for name, classification in registry.items()
+        if classification.get("validity_status") == "valid" or args.include_invalid
+    )
     if not jsons:
-        sys.exit(f"No JSON files found in {args.results_dir}")
+        sys.exit(f"No eligible registered JSON files found in {args.results_dir}")
 
     print(f"Backfilling {len(jsons)} run(s) into experiment '{args.experiment}' "
           f"at tracking URI '{args.tracking_uri}'")
@@ -91,30 +101,20 @@ def main():
         _, _, ts = _parse_filename(fname)
 
         run_name = fname.replace(".json", "")
+        classification = registry[fname]
         with mlflow.start_run(run_name=run_name):
             mlflow.set_tags({
-                "model":      model or "unknown",
-                "dataset":    dataset or "unknown",
+                "model": model or "unknown",
+                "dataset": dataset or "unknown",
                 "backfilled": "true",
                 "source_file": fname,
+                "validity_status": classification["validity_status"],
+                "exclusion_reason": classification.get("exclusion_reason", ""),
             })
-            mlflow.log_params({
-                "model":                    model,
-                "dataset":                  dataset,
-                "seed":                     args.default_seed,
-                # Training defaults from modal/train.py used for all existing runs
-                "epochs":                   50,
-                "patience":                 5,
-                "batch_size":               200,
-                "num_layers":               2,
-                "num_heads":                2,
-                "output_dim":               100,
-                "time_feat_dim":            100,
-                "num_neighbors":            20,
-                "dropout":                  0.1,
-                "lr":                       0.0001,
-                "sample_neighbor_strategy": "recent",
-            })
+            observed_params = {"model": model, "dataset": dataset}
+            if results.get("seed") is not None:
+                observed_params["seed"] = results["seed"]
+            mlflow.log_params({k: v for k, v in observed_params.items() if v is not None})
             mlflow.log_metrics(_flatten_results(results))
             mlflow.log_artifact(fpath, artifact_path="results")
             if ts:

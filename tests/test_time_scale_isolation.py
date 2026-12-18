@@ -148,7 +148,9 @@ class TimeScaleIsolationTest(unittest.TestCase):
                             "--run_dir", str(output)]
                     with patch.object(sys, "argv", argv), \
                          patch.object(module, "_apply_patches"), \
-                         patch.object(module, "run", side_effect=pretend_train):
+                         patch.object(module, "run", side_effect=pretend_train), \
+                         patch("scripts.provenance.capture_source", return_value={}), \
+                         patch("scripts.provenance.runtime_environment", return_value={}):
                         module.main()
                     self.assertEqual((output / "checkpoint.pkl").read_text(), job)
                     manifest = json.loads((output / "manifest.json").read_text())

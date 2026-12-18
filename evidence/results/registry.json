@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "default_policy": "include only validity_status=valid",
+  "artifacts": {
+    "edgebank_tgbl-wiki_20260911_102129.json": {
+      "validity_status": "valid",
+      "phase": "exploratory",
+      "notes": "Legacy aggregate; incomplete provenance"
+    },
+    "graphmixer_tgbl-wiki_20260911_154121.json": {
+      "validity_status": "valid",
+      "phase": "exploratory",
+      "notes": "Legacy aggregate; incomplete provenance"
+    },
+    "tgat_fixed_enc_tgbl-wiki_20261004_012054.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "TGAT FixedEnc training intervention was placed in the memory-model branch and was a no-op"
+    },
+    "tgat_no_enc_tgbl-wiki_20261024_154200.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "TGAT NoEnc training intervention was a no-op and standalone evaluation did not preserve NoEnc"
+    },
+    "tgat_tgbl-wiki_20260911_174037.json": {
+      "validity_status": "valid",
+      "phase": "exploratory",
+      "notes": "Legacy aggregate; incomplete provenance"
+    },
+    "tgn_fixed_enc_tgbl-wiki_20261002_040631.json": {
+      "validity_status": "valid",
+      "phase": "exploratory",
+      "notes": "Training intervention executed, but legacy aggregate has incomplete provenance"
+    },
+    "tgn_no_enc_tgbl-wiki_20261023_162050.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Standalone evaluation did not preserve zero TimeEncoder output during warmup and scoring"
+    },
+    "tgn_tgbl-wiki_20260911_174748.json": {
+      "validity_status": "valid",
+      "phase": "exploratory",
+      "notes": "Legacy aggregate; incomplete provenance"
+    },
+    "graphmixer_time_hour_tgbl-wiki_20261113_055918.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "graphmixer_time_day_tgbl-wiki_20261113_061544.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "graphmixer_time_week_tgbl-wiki_20261113_063213.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "graphmixer_time_month_tgbl-wiki_20261113_064833.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "graphmixer_time_hour_tgbl-wiki_20261113_155654.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Re-evaluation of a checkpoint trained without this transform"
+    },
+    "graphmixer_time_day_tgbl-wiki_20261113_161636.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Re-evaluation of a checkpoint trained without this transform"
+    },
+    "graphmixer_time_week_tgbl-wiki_20261113_163554.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Re-evaluation of a checkpoint trained without this transform"
+    },
+    "graphmixer_time_month_tgbl-wiki_20261113_165550.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Re-evaluation of a checkpoint trained without this transform"
+    },
+    "tgat_time_day_tgbl-wiki_20261113_064901.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "tgat_time_day_tgbl-wiki_20261113_175020.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "tgat_time_week_tgbl-wiki_20261113_190050.json": {
+      "validity_status": "invalid",
+      "exclusion_reason": "Continuous scaling was applied at evaluation but not training"
+    },
+    "tgn_time_hour_tgbl-wiki_20261113_092134.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    },
+    "tgn_time_day_tgbl-wiki_20261113_132113.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    },
+    "tgn_time_hour_tgbl-wiki_20261113_170222.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    },
+    "tgn_time_day_tgbl-wiki_20261113_205714.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    },
+    "tgn_time_week_tgbl-wiki_20261113_224034.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    },
+    "tgn_time_month_tgbl-wiki_20261114_002359.json": {
+      "validity_status": "unresolved",
+      "exclusion_reason": "Legacy flat artifact lacks immutable checkpoint and code identity"
+    }
+  }
+}

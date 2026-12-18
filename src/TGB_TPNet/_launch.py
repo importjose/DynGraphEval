@@ -15,6 +15,7 @@ via runpy, which preserves __file__, __name__, and sys.argv correctly.
 """
 import sys
 import os
+import re
 import runpy
 from importlib.machinery import PathFinder
 from importlib._bootstrap import BuiltinImporter, FrozenImporter
@@ -27,6 +28,17 @@ sys.meta_path[:] = [BuiltinImporter, FrozenImporter, PathFinder]
 _here = os.path.dirname(os.path.abspath(__file__))
 if sys.path[0] != _here:
     sys.path.insert(0, _here)
+
+# The vendored trainer historically uses the loop index as its RNG seed. All
+# DynGraphEval wrappers encode the requested seed in --prefix run<N>; expose it
+# explicitly so a one-run job does not silently train as seed zero.
+try:
+    prefix = sys.argv[sys.argv.index("--prefix") + 1]
+except (ValueError, IndexError):
+    prefix = ""
+match = re.fullmatch(r"run(-?\d+)", prefix)
+if match:
+    os.environ["DYNGRAPHEVAL_SEED"] = match.group(1)
 
 # Clear any cached import of models/utils that may have resolved to DynGraphEval
 for key in [k for k in sys.modules if k == "models" or k.startswith("models.")]:

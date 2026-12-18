@@ -120,15 +120,23 @@ def main():
 
     # All artifacts for one experiment live under one unambiguous run directory.
     project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if project_root not in sys.path:
+        sys.path.insert(0, project_root)
     data_root = (os.path.dirname(os.path.realpath(args.datasets_cache))
                  if args.datasets_cache else os.path.join(project_root, "data"))
     run_dir = os.path.abspath(args.run_dir or os.path.join(
         data_root, "runs", args.dataset, model_name, f"seed{args.seed}", run_id))
     os.makedirs(run_dir, exist_ok=True)
     _log(f"Run directory: {run_dir}")
-    manifest = {"dataset": args.dataset, "variant": model_name, "seed": args.seed,
-                "run_id": run_id, "encoding_mode": args.encoding_mode,
-                "bin_width": bin_width, "training_args": vars(args)}
+    from scripts.provenance import capture_source, runtime_environment
+    manifest = {"schema_version": 1, "dataset": args.dataset, "variant": model_name,
+                "seed": args.seed, "run_id": run_id, "status": "running",
+                "validity_status": "unresolved",
+                "identity": {"dataset": args.dataset, "variant": model_name,
+                             "requested_seed": args.seed, "actual_seed": None},
+                "code": capture_source(), "environment": runtime_environment(),
+                "encoding_mode": args.encoding_mode, "bin_width": bin_width,
+                "training_args": vars(args)}
     with open(os.path.join(run_dir, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
 
@@ -219,6 +227,16 @@ def main():
 
     _log(f"Copying checkpoint → {dst}")
     shutil.copy(src, dst)
+    import hashlib
+    checkpoint_bytes = os.path.getsize(dst)
+    with open(dst, "rb") as checkpoint_file:
+        checkpoint_hash = hashlib.file_digest(checkpoint_file, "sha256").hexdigest()
+    manifest.update({"status": "succeeded", "checkpoint": {
+        "path": os.path.abspath(dst), "byte_size": checkpoint_bytes,
+        "sha256": checkpoint_hash}})
+    manifest["identity"]["actual_seed"] = args.seed
+    with open(os.path.join(run_dir, "manifest.json"), "w") as f:
+        json.dump(manifest, f, indent=2)
     _log(f"Done. Checkpoint saved to: {dst}")
     print(f"\nTo evaluate:")
     print(f"  python hpc/eval.py --model {model_name} "

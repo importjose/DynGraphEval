@@ -214,9 +214,11 @@ if __name__ == "__main__":
     val_metric_all_runs = []
 
     for run in range(args.num_runs):
-        set_random_seed(seed=run, deterministic_alg=args.use_random_projection or args.model_name == 'NAT')
+        base_seed = int(os.environ.get("DYNGRAPHEVAL_SEED", "0"))
+        actual_seed = base_seed + run
+        set_random_seed(seed=actual_seed, deterministic_alg=args.use_random_projection or args.model_name == 'NAT')
         set_thread(3)
-        args.seed = run
+        args.seed = actual_seed
 
         run_start_time = time.time()
         print(f"\n{'='*60}")
@@ -224,17 +226,17 @@ if __name__ == "__main__":
         print(f"{'='*60}")
 
         _mlflow_run = mlflow.start_run(
-            run_name=f"{args.model_name}_{args.dataset_name}_seed{run}"
+            run_name=f"{args.model_name}_{args.dataset_name}_seed{actual_seed}"
         )
         mlflow.set_tags({
             "model":   args.model_name,
             "dataset": args.dataset_name,
-            "seed":    str(run),
+            "seed":    str(actual_seed),
         })
         mlflow.log_params({
             "model":                    args.model_name,
             "dataset":                  args.dataset_name,
-            "seed":                     run,
+            "seed":                     actual_seed,
             "epochs":                   args.num_epochs,
             "patience":                 args.patience,
             "batch_size":               args.batch_size,
@@ -567,7 +569,7 @@ if __name__ == "__main__":
                 mem_backup_for_ckpt, early_stopping, args.model_name)
 
             # ── Validation (every VAL_EVERY_N_EPOCHS epochs) ──────────────────
-            if (epoch + 1) % VAL_EVERY_N_EPOCHS != 0:
+            if (epoch + 1) % VAL_EVERY_N_EPOCHS != 0 and (epoch + 1) != args.num_epochs:
                 print(f"  Skipping validation this epoch (val every {VAL_EVERY_N_EPOCHS} epochs).")
                 continue
 

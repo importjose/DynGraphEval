@@ -2,9 +2,9 @@
 Modal training app for DynGraphEval models.
 
 Run from the DynGraphEval root directory:
-    modal run modal/train.py                          # TGN (default)
-    modal run modal/train.py --model graphmixer
-    modal run modal/train.py --dataset tgbl-wiki --epochs 50 --patience 5
+    modal run deploy/modal/train.py                          # TGN (default)
+    modal run deploy/modal/train.py --model graphmixer
+    modal run deploy/modal/train.py --dataset tgbl-wiki --epochs 50 --patience 5
 
 Persistence:
     Datasets and checkpoints are stored in a Modal Volume ('dyngrapheval-data').
@@ -186,9 +186,9 @@ def main(
     CLI entrypoint.
 
     Examples:
-        modal run modal/train.py
-        modal run modal/train.py --model graphmixer
-        modal run modal/train.py --dataset tgbl-wiki --epochs 100 --seed 1
+        modal run deploy/modal/train.py
+        modal run deploy/modal/train.py --model graphmixer
+        modal run deploy/modal/train.py --dataset tgbl-wiki --epochs 100 --seed 1
     """
     job = TrainJob()
     job.run.remote(

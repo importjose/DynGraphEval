@@ -46,7 +46,8 @@ from utils.utils import set_thread, set_random_seed, convert_to_gpu, get_paramet
 from utils.utils import get_neighbor_sampler, NegativeEdgeSampler
 from utils.evaluate_models_utils import evaluate_model_link_prediction
 from utils.metrics import WandbLinkLogger
-from utils.DataLoader import get_idx_data_loader, get_link_prediction_data
+from utils.DataLoader import (complete_timestamp_prefix_length, get_idx_data_loader,
+                              get_link_prediction_data, get_timestamp_grouped_idx_data_loader)
 from utils.EarlyStopping import EarlyStopping
 from utils.load_configs import get_link_prediction_args
 from utils.metrics import LossFunction
@@ -177,9 +178,12 @@ if __name__ == "__main__":
         seed=None if args.train_negative_sample_strategy in ('random', 'new_random') else 0)
 
     # ── DataLoaders ───────────────────────────────────────────────────────────
-    train_idx_data_loader = get_idx_data_loader(
-        indices_list=list(range(len(train_data.src_node_ids))),
-        batch_size=args.batch_size, shuffle=False)
+    _train_limit = int(os.environ.get("DYNGRAPHEVAL_MAX_TRAIN_EVENTS", "0"))
+    _train_requested = (_train_limit if _train_limit > 0 else len(train_data.src_node_ids))
+    _train_n = complete_timestamp_prefix_length(
+        train_data.node_interact_times, _train_requested)
+    train_idx_data_loader = get_timestamp_grouped_idx_data_loader(
+        train_data.node_interact_times, args.batch_size, stop=_train_n)
 
     # Use a small val batch size for large datasets to avoid OOM:
     # each batch of B edges is scored against B*999 negatives simultaneously.
@@ -190,17 +194,20 @@ if __name__ == "__main__":
 
     # Use a subset of val for early stopping — representative but much faster.
     # Full val is only used for the final evaluation after training completes.
-    _val_n = int(len(val_data.src_node_ids) * VAL_SUBSET)
-    val_idx_data_loader = get_idx_data_loader(
-        indices_list=list(range(_val_n)),
-        batch_size=_val_bs, shuffle=False)
+    _val_limit = int(os.environ.get("DYNGRAPHEVAL_MAX_VAL_EVENTS", "0"))
+    _val_requested = (_val_limit if _val_limit > 0
+                      else int(len(val_data.src_node_ids) * VAL_SUBSET))
+    _val_n = complete_timestamp_prefix_length(
+        val_data.node_interact_times, _val_requested)
+    val_idx_data_loader = get_timestamp_grouped_idx_data_loader(
+        val_data.node_interact_times, _val_bs, stop=_val_n)
     test_idx_data_loader = get_idx_data_loader(
         indices_list=list(range(len(test_data.src_node_ids))),
         batch_size=_val_bs, shuffle=False)
 
     print(f"\nDataset:        {args.dataset_name}")
-    print(f"Train edges:    {len(train_data.src_node_ids):,}")
-    print(f"Val edges:      {len(val_data.src_node_ids):,}  (using {VAL_SUBSET*100:.0f}% = {_val_n:,} for early stopping)")
+    print(f"Train edges:    {_train_n:,} actual ({_train_requested:,} requested) of {len(train_data.src_node_ids):,}")
+    print(f"Val edges:      {_val_n:,} actual ({_val_requested:,} requested) of {len(val_data.src_node_ids):,}")
     print(f"Train batch:    {args.batch_size}  |  Val batch: {_val_bs}  (× 999 negatives)")
     print(f"Batches/epoch:  train={len(train_idx_data_loader):,}  val={len(val_idx_data_loader):,}")
     print(f"Val frequency:  every {VAL_EVERY_N_EPOCHS} epoch(s)")
@@ -209,9 +216,11 @@ if __name__ == "__main__":
     val_metric_all_runs = []
 
     for run in range(args.num_runs):
-        set_random_seed(seed=run, deterministic_alg=args.use_random_projection or args.model_name == 'NAT')
+        base_seed = int(os.environ.get("DYNGRAPHEVAL_SEED", "0"))
+        actual_seed = base_seed + run
+        set_random_seed(seed=actual_seed, deterministic_alg=args.use_random_projection or args.model_name == 'NAT')
         set_thread(3)
-        args.seed = run
+        args.seed = actual_seed
 
         run_start_time = time.time()
         print(f"\n{'='*60}")
@@ -219,17 +228,17 @@ if __name__ == "__main__":
         print(f"{'='*60}")
 
         _mlflow_run = mlflow.start_run(
-            run_name=f"{args.model_name}_{args.dataset_name}_seed{run}"
+            run_name=f"{args.model_name}_{args.dataset_name}_seed{actual_seed}"
         )
         mlflow.set_tags({
             "model":   args.model_name,
             "dataset": args.dataset_name,
-            "seed":    str(run),
+            "seed":    str(actual_seed),
         })
         mlflow.log_params({
             "model":                    args.model_name,
             "dataset":                  args.dataset_name,
-            "seed":                     run,
+            "seed":                     actual_seed,
             "epochs":                   args.num_epochs,
             "patience":                 args.patience,
             "batch_size":               args.batch_size,
@@ -250,6 +259,17 @@ if __name__ == "__main__":
         logger.info(f'configuration is {args}')
 
         # ── Build model ───────────────────────────────────────────────────────
+        if os.environ.get("CONSTANT_TIME_INPUT", "0") == "1":
+            from models.modules import TimeEncoder
+
+            def _constant_input_forward(self, timestamps):
+                constant = (1.0 + self.w.bias).view(1, 1, -1)
+                return constant.expand(*timestamps.shape, self.time_dim).clone()
+
+            TimeEncoder.forward = _constant_input_forward
+            print("  [ablation] TimeEncoder learned constant = 1 + bias; frequencies inactive",
+                  flush=True)
+
         random_projections = None
         if args.use_random_projection:
             random_projections = RandomProjectionModule(
@@ -553,7 +573,7 @@ if __name__ == "__main__":
                 mem_backup_for_ckpt, early_stopping, args.model_name)
 
             # ── Validation (every VAL_EVERY_N_EPOCHS epochs) ──────────────────
-            if (epoch + 1) % VAL_EVERY_N_EPOCHS != 0:
+            if (epoch + 1) % VAL_EVERY_N_EPOCHS != 0 and (epoch + 1) != args.num_epochs:
                 print(f"  Skipping validation this epoch (val every {VAL_EVERY_N_EPOCHS} epochs).")
                 continue
 

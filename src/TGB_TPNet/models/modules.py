@@ -261,8 +261,16 @@ class MultiHeadAttention(nn.Module):
         # attention scores after softmax be nan. Therefore, we choose a very large negative number (-1e10 following TGAT) instead of -np.inf to tackle this case
         attention = attention.masked_fill(attention_mask, -1e10)
 
-        # Tensor, shape (batch_size, num_heads, 1, num_neighbors)
-        attention_scores = self.dropout(torch.softmax(attention, dim=-1))
+        # Tensor, shape (batch_size, num_heads, 1, num_neighbors). Re-mask
+        # after softmax so a fully padded row contributes exactly zero rather
+        # than a uniform distribution over padding values.
+        attention_scores = torch.softmax(attention, dim=-1)
+        attention_scores = attention_scores.masked_fill(attention_mask, 0.0)
+        normalizer = attention_scores.sum(dim=-1, keepdim=True)
+        attention_scores = torch.where(
+            normalizer > 0, attention_scores / normalizer.clamp_min(1e-12),
+            torch.zeros_like(attention_scores))
+        attention_scores = self.dropout(attention_scores)
 
         # Tensor, shape (batch_size, num_heads, 1, self.head_dim)
         attention_output = torch.einsum(

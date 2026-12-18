@@ -6,19 +6,18 @@ The Evaluator class runs two evaluation dimensions on any BaseModel:
     1. Standard MRR  — TGB's built-in hist_rnd negatives (all 999).
        Directly comparable with the TGB leaderboard.
 
-    2. Recency MRR   — last-K temporally hard negatives (no random fill).
-       For each positive edge (u, v, t), negatives are the most recent K
-       unique pages u visited before t (reverse-chronological order).
-       A model with no temporal memory cannot distinguish "visiting now"
-       from "visited most recently." Not on the same scale as Standard MRR
-       — what matters is the relative ordering across models.
+    2. Recency MRR   — last-K temporally hard negatives (no random fill),
+       reported under frozen train+validation candidate history and online
+       history that also includes strictly earlier test timestamp groups.
+       It is not on the same scale as Standard MRR because the candidate and
+       eligible-positive populations differ.
 
 Both dimensions are further decomposed along two axes:
 
     Return edges : (u, v) pair appeared in train or val  → tests recall
     Explore edges: (u, v) pair never seen before          → tests generalization
 
-    Recency K-curve: Recency MRR at K ∈ [10, 20, 50, 100, 500, 999].
+    Recency capped-K curve: Recency MRR at K ∈ [10, 20, 50, 100, 500, 999].
         Negatives are pre-ordered most-recent-first at K=999.
         Slicing neg_scores[:k] gives the k most recent negatives for any k,
         so the full K-curve is computed from a single evaluation pass.
@@ -40,6 +39,7 @@ Usage
 
 import json
 import time
+import hashlib
 import numpy as np
 import torch
 from tgb.linkproppred.evaluate import Evaluator as TGBEvaluator
@@ -103,6 +103,9 @@ class _TrackingNegSampler:
     def __init__(self, base_sampler):
         self._base        = base_sampler
         self.scored_edges = []  # list of (src, dst, t) in PyG 0-indexed convention
+        self.queried_edges = []
+        self.candidate_counts = []
+        self.exclusion_reasons = []
 
     def query_batch(self, pos_src, pos_dst, pos_t, split_mode: str) -> list:
         neg_lists = self._base.query_batch(pos_src, pos_dst, pos_t, split_mode=split_mode)
@@ -111,12 +114,24 @@ class _TrackingNegSampler:
         dst_np = pos_dst.detach().cpu().numpy() if isinstance(pos_dst, torch.Tensor) else np.asarray(pos_dst)
         t_np   = pos_t.detach().cpu().numpy()   if isinstance(pos_t,   torch.Tensor) else np.asarray(pos_t)
         for i, neg_list in enumerate(neg_lists):
+            self.candidate_counts.append(len(neg_list))
+            edge = (int(src_np[i]), int(dst_np[i]), float(t_np[i]))
+            self.queried_edges.append(edge)
             if len(neg_list) > 0:
-                self.scored_edges.append((int(src_np[i]), int(dst_np[i]), int(t_np[i])))
+                self.scored_edges.append(edge)
+                self.exclusion_reasons.append(None)
+            else:
+                reason_fn = getattr(self._base, "exclusion_reason", None)
+                reason = (reason_fn(*edge, split_mode=split_mode) if reason_fn
+                          else "no_candidates")
+                self.exclusion_reasons.append(reason or "no_candidates")
         return neg_lists
 
     def reset(self):
         self.scored_edges = []
+        self.queried_edges = []
+        self.candidate_counts = []
+        self.exclusion_reasons = []
 
 
 class _PassthroughNegSampler:
@@ -130,6 +145,18 @@ class _PassthroughNegSampler:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _rank_record(record: dict, k: int = None):
+    """Return TGB-style rank and reciprocal rank for one score record."""
+    pos = record["pos_score"]
+    neg = record["neg_scores"][:k] if k is not None else record["neg_scores"]
+    if len(neg) == 0:
+        return None, None
+    optimistic = int((neg > pos).sum()) + 1
+    pessimistic = int((neg >= pos).sum()) + 1
+    rank = 0.5 * (optimistic + pessimistic)
+    return rank, 1.0 / rank
+
 
 def _compute_mrr(records: list, k: int = None) -> float:
     """
@@ -155,15 +182,10 @@ def _compute_mrr(records: list, k: int = None) -> float:
     float : mean reciprocal rank (0.0 if no scoreable records)
     """
     mrr_values = []
-    for r in records:
-        pos = r["pos_score"]
-        neg = r["neg_scores"][:k] if k is not None else r["neg_scores"]
-        if len(neg) == 0:
-            continue
-        opt_rank  = int((neg > pos).sum()) + 1
-        pess_rank = int((neg >= pos).sum()) + 1
-        rank      = 0.5 * (opt_rank + pess_rank)
-        mrr_values.append(1.0 / rank)
+    for record in records:
+        _, reciprocal_rank = _rank_record(record, k)
+        if reciprocal_rank is not None:
+            mrr_values.append(reciprocal_rank)
     return float(np.mean(mrr_values)) if mrr_values else 0.0
 
 
@@ -187,8 +209,35 @@ def _build_historical_pairs(train_data: TemporalData, val_data: TemporalData) ->
 
 
 def _k_curve(records: list) -> dict:
-    """Compute Recency MRR at each K in K_VALUES. Returns {"k10": ..., "k20": ..., ...}."""
+    """Compute capped-K Recency MRR at each K in K_VALUES."""
     return {f"k{k}": round(_compute_mrr(records, k), 4) for k in K_VALUES}
+
+
+def _coverage(candidate_counts: list, exclusion_reasons: list) -> dict:
+    """Summarize eligibility and candidate-set saturation for one protocol."""
+    counts = np.asarray(candidate_counts, dtype=np.int64)
+    eligible = counts[counts > 0]
+    reason_counts = {}
+    for reason in exclusion_reasons:
+        if reason:
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+    quantiles = {}
+    if len(eligible):
+        for label, q in (("min", 0), ("p25", 0.25), ("median", 0.5),
+                         ("p75", 0.75), ("max", 1)):
+            quantiles[label] = round(float(np.quantile(eligible, q)), 2)
+    return {
+        "n_test": int(len(counts)),
+        "n_eligible": int((counts > 0).sum()),
+        "n_excluded": int((counts == 0).sum()),
+        "eligibility_fraction": round(float((counts > 0).mean()), 6) if len(counts) else 0.0,
+        "exclusion_reasons": reason_counts,
+        "candidate_count_quantiles_eligible": quantiles,
+        "saturation_fraction_eligible": {
+            f"k{k}": round(float((eligible < k).mean()), 6) if len(eligible) else 0.0
+            for k in K_VALUES
+        },
+    }
 
 
 # ── Evaluator ─────────────────────────────────────────────────────────────────
@@ -244,6 +293,99 @@ class Evaluator:
             seed=seed,
         )
 
+    def _run_recency_protocol(self, model, hist_pairs: set, history_policy: str) -> dict:
+        """Evaluate one candidate-history policy from a freshly warmed model state."""
+        print(f"\n[Recency:{history_policy}] last-{self.num_neg} strict-past candidates")
+        started = time.time()
+        recency_path = self.recency_gen.generate(
+            historical_data=(self.train_data, self.val_data),
+            eval_data=self.test_data,
+            split_mode="test",
+            save_dir=self.neg_cache_dir,
+            history_policy=history_policy,
+        )
+        sampler = NegativeSampler(strategy=f"recency-{history_policy}")
+        sampler.load_eval_set(recency_path, split_mode="test")
+        cache_digest = hashlib.sha256()
+        with open(recency_path, "rb") as cache_file:
+            for chunk in iter(lambda: cache_file.read(1024 * 1024), b""):
+                cache_digest.update(chunk)
+        tracker = _TrackingNegSampler(sampler)
+        collector = _ScoreCollector(self.tgb_evaluator)
+
+        print("  warming up memory bank (train + val replay)...")
+        model.warmup(self.train_data, self.val_data)
+        mrr = model.evaluate(self.test_data, tracker, "test", collector)
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        if len(tracker.scored_edges) != len(collector.records):
+            raise RuntimeError("Recency tracker/score alignment failure")
+        is_return = [(s, d) in hist_pairs for s, d, _ in tracker.scored_edges]
+        ret_records = [r for r, flag in zip(collector.records, is_return) if flag]
+        exp_records = [r for r, flag in zip(collector.records, is_return) if not flag]
+        coverage = _coverage(tracker.candidate_counts, tracker.exclusion_reasons)
+        per_event = []
+        scored_index = 0
+        for event_index, (edge, count, reason) in enumerate(zip(
+                tracker.queried_edges, tracker.candidate_counts,
+                tracker.exclusion_reasons)):
+            candidates = sampler.eval_set["test"].get(edge, np.asarray([], dtype=np.int64))
+            candidate_ids = [int(candidate) for candidate in candidates]
+            candidate_sha256 = hashlib.sha256(
+                json.dumps(candidate_ids, separators=(",", ":")).encode()
+            ).hexdigest()
+            event = {
+                "event_index": event_index,
+                "src": edge[0],
+                "dst": edge[1],
+                "timestamp": edge[2],
+                "history_policy": history_policy,
+                "candidate_count": count,
+                "candidate_ids": candidate_ids,
+                "candidate_sha256": candidate_sha256,
+                "eligible": count > 0,
+                "exclusion_reason": reason,
+                "pretest_stratum": "return" if (edge[0], edge[1]) in hist_pairs else "explore",
+            }
+            if count > 0:
+                rank, reciprocal_rank = _rank_record(collector.records[scored_index])
+                event.update({"rank": rank, "reciprocal_rank": reciprocal_rank})
+                scored_index += 1
+            else:
+                event.update({"rank": None, "reciprocal_rank": None})
+            per_event.append(event)
+        if scored_index != len(collector.records):
+            raise RuntimeError("Recency event/score alignment failure")
+
+        result = {
+            "history_policy": history_policy,
+            "strict_past": True,
+            "equal_timestamp_visibility": "grouped_not_visible",
+            "mrr": round(mrr, 4),
+            "capped_k_curve": _k_curve(collector.records),
+            "return": {
+                "n": len(ret_records),
+                "mrr": round(_compute_mrr(ret_records), 4),
+                **_k_curve(ret_records),
+            },
+            "explore": {
+                "n": len(exp_records),
+                "mrr": round(_compute_mrr(exp_records), 4),
+                **_k_curve(exp_records),
+            },
+            "coverage": coverage,
+            "candidate_set": {
+                "cache_path": recency_path,
+                "cache_sha256": cache_digest.hexdigest(),
+                **sampler.metadata["test"],
+            },
+            "_per_event": per_event,
+        }
+        print(f"  MRR={mrr:.4f}; eligible={coverage['n_eligible']:,}/"
+              f"{coverage['n_test']:,}; elapsed={time.time()-started:.0f}s")
+        return result
+
     def run(
         self,
         model: BaseModel,
@@ -285,7 +427,7 @@ class Evaluator:
         print(f"{'='*60}")
         print(f"  test edges        : {len(self.test_data.src):,}")
         print(f"  recency neg/edge  : last-{self.num_neg} unique visits (most-recent-first)")
-        print(f"  K-curve values    : {K_VALUES}")
+        print(f"  capped-K values   : {K_VALUES}")
 
         # ── Build Return/Explore labels ───────────────────────────────────────
         # Do this once before any pass since it only depends on train+val history.
@@ -323,61 +465,35 @@ class Evaluator:
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
 
-        # ── 2. Recency MRR (single pass at K=999) ─────────────────────────────
-        # All K-curve values are derived from this single pass by slicing the
-        # stored neg_scores arrays. No re-running the model needed.
-        print(f"\n[2/2] Recency MRR (last-{self.num_neg} unique visits, K-curve + Return/Explore)...")
-        t2 = time.time()
-        recency_path = self.recency_gen.generate(
-            historical_data=self.train_data,
-            eval_data=self.test_data,
-            split_mode="test",
-            save_dir=self.neg_cache_dir,
-        )
-        print(f"  negatives ready in {time.time()-t2:.0f}s  ({recency_path})")
-
-        recency_sampler = NegativeSampler(strategy="recency")
-        recency_sampler.load_eval_set(recency_path, split_mode="test")
-
-        rec_tracker   = _TrackingNegSampler(recency_sampler)
-        rec_collector = _ScoreCollector(self.tgb_evaluator)
-
-        print("  warming up memory bank (train + val replay)...")
-        t3 = time.time()
-        model.warmup(self.train_data, self.val_data)
-        print(f"  warmup done in {time.time()-t3:.0f}s")
-
-        t4 = time.time()
-        recency_mrr = model.evaluate(
-            self.test_data, rec_tracker, "test", rec_collector
-        )
-        print(f"  Recency MRR  = {recency_mrr:.4f}  ({time.time()-t4:.0f}s)")
+        # ── 2. Recency MRR under both candidate-history protocols ────────────
+        # Frozen candidates use train+validation only. Online candidates add
+        # strictly earlier test groups after each timestamp. The model retains
+        # its standard online test-state behavior in both passes.
+        frozen_recency = self._run_recency_protocol(model, hist_pairs, "frozen")
+        online_recency = self._run_recency_protocol(model, hist_pairs, "online")
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-        # ── Post-process: K-curve × Return/Explore ────────────────────────────
-        # rec_tracker.scored_edges[i] ↔ rec_collector.records[i] (same edge, same pass order)
-        is_return = [(s, d) in hist_pairs for s, d, t in rec_tracker.scored_edges]
-        ret_records = [r for r, flag in zip(rec_collector.records, is_return) if     flag]
-        exp_records = [r for r, flag in zip(rec_collector.records, is_return) if not flag]
-
-        n_return  = sum(is_return)
-        n_explore = len(is_return) - n_return
-
-        print(f"\n  Scored edges  : {len(rec_collector.records):,}  "
-              f"(Return: {n_return:,}, Explore: {n_explore:,})")
-
-        # K-curve for all / return / explore subsets
-        rec_k_curve         = _k_curve(rec_collector.records)
-        rec_k_curve_return  = _k_curve(ret_records)
-        rec_k_curve_explore = _k_curve(exp_records)
-
-        print(f"  Recency K-curve (all)    : {rec_k_curve}")
-        print(f"  Recency K-curve (return) : {rec_k_curve_return}")
-        print(f"  Recency K-curve (explore): {rec_k_curve_explore}")
-
-        # Standard MRR Return/Explore split (available when skip_standard=False)
+        # Standard MRR Return/Explore and matched-eligibility comparisons.
         if std_collector is not None:
+            if len(std_collector.records) != len(self.test_data.src):
+                raise RuntimeError("Standard MRR did not score the complete test stream")
+            matched_standard = {}
+            for policy_name, protocol in (("frozen", frozen_recency),
+                                          ("online", online_recency)):
+                eligible_mask = [event["eligible"] for event in protocol["_per_event"]]
+                matched_records = [record for record, eligible in
+                                   zip(std_collector.records, eligible_mask) if eligible]
+                matched_standard[policy_name] = {
+                    "n": len(matched_records),
+                    "mrr": round(_compute_mrr(matched_records), 4),
+                }
+                for event, standard_record in zip(protocol["_per_event"],
+                                                  std_collector.records):
+                    rank, reciprocal_rank = _rank_record(standard_record)
+                    event["standard_rank"] = rank
+                    event["standard_reciprocal_rank"] = reciprocal_rank
+
             std_is_return = [(s, d) in hist_pairs for s, d, t in std_tracker.scored_edges]
             std_ret = [r for r, flag in zip(std_collector.records, std_is_return) if     flag]
             std_exp = [r for r, flag in zip(std_collector.records, std_is_return) if not flag]
@@ -390,38 +506,38 @@ class Evaluator:
         else:
             std_return_mrr  = None
             std_explore_mrr = None
+            matched_standard = {"frozen": None, "online": None}
 
         # ── Compile results ───────────────────────────────────────────────────
         results = {
-            "model":   model_name,
+            "model": model_name,
             "dataset": self.dataset_name,
-            # Standard MRR (overall + Return/Explore split)
-            "standard_mrr":         round(standard_mrr, 4),
-            "standard_mrr_return":  std_return_mrr,
+            "standard_mrr": round(standard_mrr, 4),
+            "standard_mrr_return": std_return_mrr,
             "standard_mrr_explore": std_explore_mrr,
-            # Recency MRR — overall scalar (backward-compatible key)
-            "recency_mrr": round(recency_mrr, 4),
-            # Recency K-curve over all scored test edges
-            "recency_k_curve": rec_k_curve,
-            # Recency Return edges (src visited dst before in train+val)
-            "recency_return": {
-                "n":   n_return,
-                "mrr": round(_compute_mrr(ret_records), 4),
-                **rec_k_curve_return,
-            },
-            # Recency Explore edges (src never visited dst in train+val)
-            "recency_explore": {
-                "n":   n_explore,
-                "mrr": round(_compute_mrr(exp_records), 4),
-                **rec_k_curve_explore,
-            },
-            # Edges with at least one recency negative (edges with 0 history are skipped)
-            "n_scored": len(rec_collector.records),
+            "standard_mrr_matched_recency_eligibility": matched_standard,
+            "recency_frozen": frozen_recency,
+            "recency_online": online_recency,
+            # Backward-compatible aliases point to the primary online protocol.
+            "recency_history_policy": "online",
+            "recency_mrr": online_recency["mrr"],
+            "recency_k_curve": online_recency["capped_k_curve"],
+            "recency_return": online_recency["return"],
+            "recency_explore": online_recency["explore"],
+            "n_test": online_recency["coverage"]["n_test"],
+            "n_scored": online_recency["coverage"]["n_eligible"],
+            "n_excluded": online_recency["coverage"]["n_excluded"],
         }
 
+        printable = dict(results)
+        for protocol_key in ("recency_frozen", "recency_online"):
+            printable[protocol_key] = {
+                key: value for key, value in results[protocol_key].items()
+                if key != "_per_event"
+            }
         print(f"\n{'='*60}")
-        print("Results:")
-        print(json.dumps(results, indent=2))
+        print("Results summary (per-event records written by the entry point):")
+        print(json.dumps(printable, indent=2))
         print(f"{'='*60}\n")
 
         return results

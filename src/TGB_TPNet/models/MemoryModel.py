@@ -8,6 +8,21 @@ from models.modules import TimeEncoder, MergeLayer, MultiHeadAttention
 from typing import Callable, Dict, Tuple
 
 
+def merge_role_messages_in_event_order(src_node_ids, dst_node_ids,
+                                        src_messages, dst_messages):
+    """Merge role-specific messages in global event-row order."""
+    merged = {}
+    src_offsets, dst_offsets = {}, {}
+    for src, dst in zip(src_node_ids, dst_node_ids):
+        src_offset = src_offsets.get(src, 0)
+        merged.setdefault(src, []).append(src_messages[src][src_offset])
+        src_offsets[src] = src_offset + 1
+        dst_offset = dst_offsets.get(dst, 0)
+        merged.setdefault(dst, []).append(dst_messages[dst][dst_offset])
+        dst_offsets[dst] = dst_offset + 1
+    return np.asarray(list(merged)), merged
+
+
 class MemoryModel(torch.nn.Module):
 
     def __init__(self, node_raw_features: np.ndarray, edge_raw_features: np.ndarray, neighbor_sampler: NeighborSampler,
@@ -199,11 +214,14 @@ class MemoryModel(torch.nn.Module):
                 node_interact_times=node_interact_times,
                 edge_ids=edge_ids)
 
-            # store new raw messages for source and destination nodes
-            self.memory_bank.store_node_raw_messages(node_ids=unique_src_node_ids,
-                                                     new_node_raw_messages=new_src_node_raw_messages)
-            self.memory_bank.store_node_raw_messages(node_ids=unique_dst_node_ids,
-                                                     new_node_raw_messages=new_dst_node_raw_messages)
+            # Merge roles in event-row order; role-block insertion can retain
+            # an older event when a node changes roles within the batch.
+            ordered_node_ids, ordered_raw_messages = merge_role_messages_in_event_order(
+                src_node_ids, dst_node_ids,
+                new_src_node_raw_messages, new_dst_node_raw_messages)
+            self.memory_bank.store_node_raw_messages(
+                node_ids=ordered_node_ids,
+                new_node_raw_messages=ordered_raw_messages)
 
             if self.model_name == 'PINT':
                 self.matrix_memory.update(src_node_ids=src_node_ids, dst_node_ids=dst_node_ids)

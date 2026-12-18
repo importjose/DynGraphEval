@@ -29,6 +29,51 @@ class CustomizedDataset(Dataset):
         return len(self.indices_list)
 
 
+def complete_timestamp_prefix_length(interact_times, stop=None):
+    """Return a bounded prefix length extended through its final timestamp."""
+    times = np.asarray(interact_times)
+    if stop is None:
+        stop = len(times)
+    stop = min(max(int(stop), 0), len(times))
+    if 0 < stop < len(times):
+        while stop < len(times) and times[stop] == times[stop - 1]:
+            stop += 1
+    return stop
+
+
+def get_timestamp_grouped_idx_data_loader(interact_times, batch_size: int, stop=None):
+    """Pack complete equal-timestamp groups into deterministic event batches.
+
+    A batch closes once its event count reaches or exceeds ``batch_size``. An
+    equal-time group is never split, so a batch may be slightly larger than the
+    target. Events inside a batch share the pre-batch model state.
+    """
+    times = np.asarray(interact_times)
+    times = times[:complete_timestamp_prefix_length(times, stop)]
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    if len(times) > 1 and np.any(times[:-1] > times[1:]):
+        raise ValueError("event stream must be sorted by timestamp")
+
+    batches = []
+    batch_start = 0
+    batch_count = 0
+    group_start = 0
+    while group_start < len(times):
+        group_end = group_start + 1
+        while group_end < len(times) and times[group_end] == times[group_start]:
+            group_end += 1
+        batch_count += group_end - group_start
+        if batch_count >= batch_size:
+            batches.append(torch.arange(batch_start, group_end, dtype=torch.long))
+            batch_start = group_end
+            batch_count = 0
+        group_start = group_end
+    if batch_start < len(times):
+        batches.append(torch.arange(batch_start, len(times), dtype=torch.long))
+    return batches
+
+
 def get_idx_data_loader(indices_list: list, batch_size: int, shuffle: bool):
     """
     get data loader that iterates over indices

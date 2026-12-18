@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/Nr3wcgDCHGW/LYbcxABmgxDPlgI</id>
+  <title>arXiv Query: search_query=&amp;id_list=2302.11636&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:44:58Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2302.11636" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2302.11636v1</id>
+    <title>Do We Really Need Complicated Model Architectures For Temporal Networks?</title>
+    <updated>2023-02-22T20:24:35Z</updated>
+    <link href="https://arxiv.org/abs/2302.11636v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2302.11636v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Recurrent neural network (RNN) and self-attention mechanism (SAM) are the de facto methods to extract spatial-temporal information for temporal graph learning. Interestingly, we found that although both RNN and SAM could lead to a good performance, in practice neither of them is always necessary. In this paper, we propose GraphMixer, a conceptually and technically simple architecture that consists of three components: (1) a link-encoder that is only based on multi-layer perceptrons (MLP) to summarize the information from temporal links, (2) a node-encoder that is only based on neighbor mean-pooling to summarize node information, and (3) an MLP-based link classifier that performs link prediction based on the outputs of the encoders. Despite its simplicity, GraphMixer attains an outstanding performance on temporal link prediction benchmarks with faster convergence and better generalization performance. These results motivate us to rethink the importance of simpler model architecture.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-02-22T20:24:35Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Weilin Cong</name>
+    </author>
+    <author>
+      <name>Si Zhang</name>
+    </author>
+    <author>
+      <name>Jian Kang</name>
+    </author>
+    <author>
+      <name>Baichuan Yuan</name>
+    </author>
+    <author>
+      <name>Hao Wu</name>
+    </author>
+    <author>
+      <name>Xin Zhou</name>
+    </author>
+    <author>
+      <name>Hanghang Tong</name>
+    </author>
+    <author>
+      <name>Mehrdad Mahdavi</name>
+    </author>
+  </entry>
+</feed>

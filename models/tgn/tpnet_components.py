@@ -16,6 +16,21 @@ from collections import defaultdict
 from typing import Callable
 
 
+def merge_role_messages_in_event_order(src_node_ids, dst_node_ids,
+                                        src_messages, dst_messages):
+    """Merge role-specific messages in global event-row order."""
+    merged = {}
+    src_offsets, dst_offsets = {}, {}
+    for src, dst in zip(src_node_ids, dst_node_ids):
+        src_offset = src_offsets.get(src, 0)
+        merged.setdefault(src, []).append(src_messages[src][src_offset])
+        src_offsets[src] = src_offset + 1
+        dst_offset = dst_offsets.get(dst, 0)
+        merged.setdefault(dst, []).append(dst_messages[dst][dst_offset])
+        dst_offsets[dst] = dst_offset + 1
+    return np.asarray(list(merged)), merged
+
+
 # ── Time Encoder ──────────────────────────────────────────────────────────────
 
 class TimeEncoder(nn.Module):
@@ -87,7 +102,15 @@ class MultiHeadAttention(nn.Module):
         attention_mask = attention_mask == 0
         attention_mask = torch.stack([attention_mask for _ in range(self.num_heads)], dim=1)
         attention = attention.masked_fill(attention_mask, -1e10)
-        attention_scores = self.dropout(torch.softmax(attention, dim=-1))
+        attention_scores = torch.softmax(attention, dim=-1)
+        # A fully padded row must contribute exactly zero, not a uniform
+        # softmax over padding values. Re-mask and renormalize valid rows.
+        attention_scores = attention_scores.masked_fill(attention_mask, 0.0)
+        normalizer = attention_scores.sum(dim=-1, keepdim=True)
+        attention_scores = torch.where(
+            normalizer > 0, attention_scores / normalizer.clamp_min(1e-12),
+            torch.zeros_like(attention_scores))
+        attention_scores = self.dropout(attention_scores)
         attention_output = torch.einsum('bhln,bhnd->bhld', attention_scores, value)
         attention_output = attention_output.permute(0, 2, 1, 3).flatten(start_dim=2)
         output = self.dropout(self.residual_fc(attention_output))
@@ -446,8 +469,9 @@ class MemoryModel(torch.nn.Module):
             unique_dst_ids, new_dst_msgs = self.compute_new_node_raw_messages(
                 dst_node_ids, src_node_ids, src_embs, node_interact_times, edge_ids)
 
-            self.memory_bank.store_node_raw_messages(unique_src_ids, new_src_msgs)
-            self.memory_bank.store_node_raw_messages(unique_dst_ids, new_dst_msgs)
+            ordered_node_ids, ordered_messages = merge_role_messages_in_event_order(
+                src_node_ids, dst_node_ids, new_src_msgs, new_dst_msgs)
+            self.memory_bank.store_node_raw_messages(ordered_node_ids, ordered_messages)
 
         return src_embs, dst_embs
 

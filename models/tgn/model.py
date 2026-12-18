@@ -42,7 +42,7 @@ class TPNetTGN(BaseModel):
     num_layers      : int      GraphAttention layers (default 2)
     num_heads       : int      attention heads (default 2)
     num_neighbors   : int      temporal neighbors per node (default 20)
-    batch_size      : int      edges per evaluation batch (default 20)
+    batch_size      : int      target events per canonical batch (default 200)
     """
 
     def __init__(
@@ -59,7 +59,7 @@ class TPNetTGN(BaseModel):
         num_layers: int = 2,
         num_heads: int = 2,
         num_neighbors: int = 20,
-        batch_size: int = 20,
+        batch_size: int = 200,
     ):
         self.device        = device
         self.batch_size    = batch_size
@@ -133,6 +133,31 @@ class TPNetTGN(BaseModel):
                 tdata.t.numpy().astype(np.float64),
                 eids)
 
+    @staticmethod
+    def _canonical_batch_bounds(times, target_events):
+        """Pack complete timestamp groups into deterministic event batches."""
+        if target_events < 1:
+            raise ValueError("target_events must be positive")
+        if len(times) > 1 and np.any(times[:-1] > times[1:]):
+            raise ValueError("Event stream must be sorted by timestamp")
+        batches = []
+        batch_start = 0
+        batch_count = 0
+        group_start = 0
+        while group_start < len(times):
+            group_end = group_start + 1
+            while group_end < len(times) and times[group_end] == times[group_start]:
+                group_end += 1
+            batch_count += group_end - group_start
+            if batch_count >= target_events:
+                batches.append((batch_start, group_end))
+                batch_start = group_end
+                batch_count = 0
+            group_start = group_end
+        if batch_start < len(times):
+            batches.append((batch_start, len(times)))
+        return batches
+
     # ── BaseModel interface ───────────────────────────────────────────────────
 
     def load_checkpoint(self, path: str = None) -> None:
@@ -177,19 +202,20 @@ class TPNetTGN(BaseModel):
         )
         self.backbone.set_neighbor_sampler(full_sampler)
 
-        # Reset memory then replay train+val
+        # Reset memory then replay train+val. Evaluation mode is required:
+        # torch.no_grad() alone does not disable attention dropout.
+        self.backbone.eval()
+        self.link_predictor.eval()
         self.backbone.memory_bank.__init_memory_bank__()
 
         with torch.no_grad():
             for split_name, tdata, eids in [("train", self.train_data, self._train_eids),
                                              ("val",   self.val_data,   self._val_eids)]:
                 srcs, dsts, times, edge_ids = self._to_numpy(tdata, eids)
-                n = len(srcs)
-                n_batches = (n + self.batch_size - 1) // self.batch_size
-                pbar = tqdm(range(0, n, self.batch_size), total=n_batches,
+                batch_bounds = self._canonical_batch_bounds(times, self.batch_size)
+                pbar = tqdm(batch_bounds, total=len(batch_bounds),
                             desc=f"  warmup/{split_name}", ncols=100, unit="batch")
-                for start in pbar:
-                    end = min(start + self.batch_size, n)
+                for start, end in pbar:
                     self.backbone.compute_src_dst_node_temporal_embeddings(
                         src_node_ids       = srcs[start:end],
                         dst_node_ids       = dsts[start:end],
@@ -210,10 +236,12 @@ class TPNetTGN(BaseModel):
         """
         Evaluate on eval_data and return mean MRR.
 
-        Protocol (matches their evaluation):
-          For each batch of positive edges:
-            1. Score each positive edge + its negatives WITHOUT memory update.
-            2. Update memory with the positive batch (edges_are_positive=True).
+        Canonical batched test protocol:
+          1. Pack complete equal-timestamp groups up to the target event count.
+          2. Score the whole batch without memory updates.
+          3. Reveal/update memory only after all batch events are scored.
+        This prevents current/future visibility and never splits equal-time
+        groups, while explicitly delaying earlier events within the same batch.
         """
         self.backbone.eval()
         self.link_predictor.eval()
@@ -221,14 +249,15 @@ class TPNetTGN(BaseModel):
         srcs, dsts, times, edge_ids = self._to_numpy(eval_data, self._test_eids)
         n         = len(srcs)
         perf_list = []
-        n_batches = (n + self.batch_size - 1) // self.batch_size
         t0        = time.time()
 
-        pbar = tqdm(range(0, n, self.batch_size), total=n_batches,
+        # Score one canonical batch, then reveal/update it. Equal-time groups
+        # are never split, and boundaries are deterministic for target size.
+        batch_bounds = self._canonical_batch_bounds(times, self.batch_size)
+
+        pbar = tqdm(batch_bounds, total=len(batch_bounds),
                     desc="  scoring", ncols=100, unit="batch")
-        # We iterate in batches but score per-edge (TGB has per-edge neg lists)
-        for start in pbar:
-            end = min(start + self.batch_size, n)
+        for start, end in pbar:
 
             batch_src   = srcs[start:end]
             batch_dst   = dsts[start:end]

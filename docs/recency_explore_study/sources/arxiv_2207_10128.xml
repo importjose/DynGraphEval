@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/B61ALFHCBkE2D7S8nEk0dBH5Fu0</id>
+  <title>arXiv Query: search_query=&amp;id_list=2207.10128&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:44:59Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2207.10128" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2207.10128v2</id>
+    <title>Towards Better Evaluation for Dynamic Link Prediction</title>
+    <updated>2022-09-12T01:43:16Z</updated>
+    <link href="https://arxiv.org/abs/2207.10128v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2207.10128v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Despite the prevalence of recent success in learning from static graphs, learning from time-evolving graphs remains an open challenge. In this work, we design new, more stringent evaluation procedures for link prediction specific to dynamic graphs, which reflect real-world considerations, to better compare the strengths and weaknesses of methods. First, we create two visualization techniques to understand the reoccurring patterns of edges over time and show that many edges reoccur at later time steps. Based on this observation, we propose a pure memorization baseline called EdgeBank. EdgeBank achieves surprisingly strong performance across multiple settings because easy negative edges are often used in the current evaluation setting. To evaluate against more difficult negative edges, we introduce two more challenging negative sampling strategies that improve robustness and better match real-world applications. Lastly, we introduce six new dynamic graph datasets from a diverse set of domains missing from current benchmarks, providing new challenges and opportunities for future research. Our code repository is accessible at https://github.com/fpour/DGB.git.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.SI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-07-20T18:17:21Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Farimah Poursafaei</name>
+    </author>
+    <author>
+      <name>Shenyang Huang</name>
+    </author>
+    <author>
+      <name>Kellin Pelrine</name>
+    </author>
+    <author>
+      <name>Reihaneh Rabbany</name>
+    </author>
+  </entry>
+</feed>

@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from evaluate.dataset_metadata import timestamp_metadata
+
 WIDTHS = {"hour": 3600, "day": 86400, "week": 604800,
           "month": 2592000}  # fixed 30 days; meaningful labels only for seconds
 SPLITS = ("train", "val", "test")
@@ -117,8 +119,12 @@ def analyze(dataset, num_neighbors=20):
     for s, mask in masks.items():
         split_labels[mask] = s
     observed = accumulate_ages(src, dst, times, split_labels, num_neighbors)
+    temporal_metadata = timestamp_metadata(dataset.name)
     result = {"dataset": dataset.name, "generated_utc": datetime.now(timezone.utc).isoformat(),
-              "timestamp_unit": "UNVERIFIED: widths are hours/days only if data.t is seconds",
+              "timestamp_unit": temporal_metadata["unit"],
+              "timestamp_origin": temporal_metadata["origin"],
+              "timestamp_unit_verification": temporal_metadata["verification"],
+              "timestamp_evidence": temporal_metadata.get("evidence"),
               "timestamp_range": [float(times.min()), float(times.max())],
               "num_neighbors": num_neighbors, "first_hop_scope": "positive src+dst; strict earlier times; no recursive or negative queries",
               "memory_scope": "previous endpoint interaction; PROXY, not TGN memory-bank last-update time",

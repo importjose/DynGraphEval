@@ -23,33 +23,27 @@ fi
 echo "[setup] uv $(uv --version)"
 
 # ── 2. Create venv with Python 3.11 ──────────────────────────────────────────
-echo "[setup] Creating .venv with Python 3.11..."
-uv venv --python 3.11 .venv
+if [[ -x .venv/bin/python ]]; then
+    echo "[setup] Reusing existing .venv ($(.venv/bin/python --version))..."
+else
+    echo "[setup] Creating .venv with Python 3.11..."
+    uv venv --clear --python 3.11 .venv
+fi
 
-# ── 3. Install PyTorch with CUDA 12.1 ────────────────────────────────────────
-# Must be done before the rest of the deps because torch-geometric depends on it.
+# ── 3. Install locked application dependencies ────────────────────────────────
+# DynGraphEval is intentionally non-package; uv installs dependencies without
+# registering local top-level packages that would shadow TGB_TPNet's `models`.
+echo "[setup] Installing locked project dependencies..."
+uv sync --extra train --extra dev
+
+# ── 4. Select the HPC CUDA build of PyTorch ───────────────────────────────────
 echo "[setup] Installing torch 2.4.0 (CUDA 12.1)..."
 uv pip install \
     torch==2.4.0 \
     torchvision==0.19.0 \
     --index-url https://download.pytorch.org/whl/cu121
 
-# ── 4. Install remaining project dependencies ─────────────────────────────────
-# Install via -e . to pull in all deps from pyproject.toml, then immediately
-# uninstall the package itself. The editable install registers a MetaPathFinder
-# hook for DynGraphEval's models/ package, which shadows TGB_TPNet's models/
-# directory even when PYTHONPATH is set. Uninstalling removes the hook while
-# keeping all transitive dependencies (torch, py-tgb, etc.) in place.
-echo "[setup] Installing project dependencies..."
-uv pip install -e ".[dev]" 2>/dev/null || uv pip install -e .
-echo "[setup] Unregistering DynGraphEval package (prevents models/ import conflict)..."
-uv pip uninstall -y dyngrapheval
-
-# ── 5. Install extra TGB_TPNet dependencies ───────────────────────────────────
-echo "[setup] Installing TGB_TPNet dependencies..."
-uv pip install numba scikit-learn scipy wandb
-
-# ── 6. Smoke-test ─────────────────────────────────────────────────────────────
+# ── 5. Smoke-test ─────────────────────────────────────────────────────────────
 echo "[setup] Verifying torch + CUDA..."
 .venv/bin/python - <<'EOF'
 import torch

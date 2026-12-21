@@ -173,3 +173,25 @@ def recover_local_a(controlled, source, args, data, stop, model, optimizer, stop
     controlled.write_receipt()
     print("Recovered before validation:", controlled.recovery, flush=True)
     return epoch
+
+
+class StageTimer:
+    """Diagnostic only. Synchronize at stage boundaries to include CUDA work."""
+    def __init__(self, device):
+        import time
+        import torch
+        self.clock = time.perf_counter
+        self.sync = (lambda: torch.cuda.synchronize(device)) if str(device).startswith("cuda") else lambda: None
+        self.totals = {}
+        self.sync()
+        self.last = self.clock()
+
+    def mark(self, stage):
+        self.sync()
+        now = self.clock()
+        self.totals[stage] = self.totals.get(stage, 0.) + now - self.last
+        self.last = now
+
+    def report(self, steps):
+        times = " ".join(f"{name}={seconds:.3f}s" for name, seconds in self.totals.items())
+        print(f"[profile] steps={steps} {times}", flush=True)

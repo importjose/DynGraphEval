@@ -17,6 +17,7 @@ Differences from TPNetTGN:
   - compute_src_dst_node_temporal_embeddings() has no edges_are_positive / edge_ids args
 """
 
+import os
 import time
 import numpy as np
 import torch
@@ -124,6 +125,13 @@ class TGATModel(BaseModel):
     # ── Helpers ───────────────────────────────────────────────────────────────
 
     def _build_neighbor_sampler(self, tdata_list, eid_list, num_nodes):
+        if os.environ.get("TGAT_RECENT_INDEX") == "1":
+            from src.TGB_TPNet.utils.recent_index import RecentIndex
+            return RecentIndex(
+                np.concatenate([d.src.numpy() for d in tdata_list]) + 1,
+                np.concatenate([d.dst.numpy() for d in tdata_list]) + 1,
+                np.concatenate(eid_list), np.concatenate([d.t.numpy() for d in tdata_list]),
+                size=num_nodes + 1)
         adj_list = [[] for _ in range(num_nodes + 1)]
         for tdata, eids in zip(tdata_list, eid_list):
             srcs  = tdata.src.numpy() + 1

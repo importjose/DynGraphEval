@@ -340,3 +340,25 @@ A hard kill can leave a stale phase, so check Slurm for authoritative status.
 Ctrl-C stops the watcher. Restart it to catch up after sleep or disconnection.
 Run only one importer at a time. The live and one-shot commands share the
 source run ID and skip previously imported metric points.
+
+### Reviews performance diagnostics
+
+Use `make review-neighbors` on a machine with the v2 data in LOCAL_DATA.
+It compares both hops of recent history for the positive endpoints in six
+training batches, including the largest timestamp group. The timings cover
+lookup only. Set `TGAT_RECENT_INDEX=1` to opt into the compiled implementation
+for TGAT, or leave it unset for the original sampler.
+
+On Athene, `make review-profile` submits one diagnostic A100 job. It uses
+the existing CUDA environment and data, and runs A and B sequentially on
+the same GPU, first with the original sampler and then with the compiled
+one. It trains on a timestamp-complete prefix of about 10,000 events and
+validates on the first validation day. Diagnostic runs skip testing and
+do not publish study results. See HPC_DATA_DIR/benchmarks/profile-JOBID.out
+and the individual run logs it names. Disable TGAT_PROFILE for production.
+Profiling synchronizes CUDA between stages and adds overhead. Forward time
+includes neighbor sampling, device transfers and loss computation.
+
+Keep the submission checkout unchanged while old jobs are queued. Use a
+separate git worktree for profiling and link its .venv to the existing
+environment. The diagnostic does not release, replace or restart any jobs.

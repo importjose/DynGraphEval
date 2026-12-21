@@ -308,3 +308,15 @@ REVIEW_INTERVAL ?= 30
 review-mlflow-live: mlflow-check
 	@MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/review_live.py \
 		"$(HPC_HOST)" "$(HPC_DATA_DIR)" --options="$(HPC_SSH_OPTS)" --interval "$(REVIEW_INTERVAL)"
+
+.PHONY: review-profile review-neighbors
+review-neighbors: | $(PYTHON)
+	@$(PYTHON) scripts/benchmark_review_neighbors.py "$(LOCAL_DATA)"
+
+review-profile:
+	@mkdir -p "$(HPC_DATA_DIR)/benchmarks"
+	@sbatch --partition=longq7-eng --gres=gpu:a100:1 --exclude=nodegpu039 \
+		--cpus-per-task=4 --mem=64G --time=02:00:00 --job-name=review-profile \
+		--output="$(HPC_DATA_DIR)/benchmarks/profile-%j.out" \
+		--error="$(HPC_DATA_DIR)/benchmarks/profile-%j.err" \
+		hpc/slurm/profile_review.sh "$(HPC_DATA_DIR)"

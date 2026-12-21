@@ -8,17 +8,19 @@ case "$condition" in
     B|D) model=tgat_no_enc ;;
     *) echo 'Use CONDITION=A, B, C or D' >&2; exit 2 ;;
 esac
+export TGAT_DEVICE=cpu
 case "${2:-cpu}" in
+    cuda) export TGAT_DEVICE=cuda TGAT_VALIDATION_DEVICE=cuda ;;
     cpu) export TGAT_VALIDATION_DEVICE=cpu ;;
     hybrid)
         .venv/bin/python -c 'import torch; torch.ones(1, device="mps").cpu()'
         export TGAT_VALIDATION_DEVICE=mps ;;
-    *) echo 'Use DEVICE=cpu or hybrid' >&2; exit 2 ;;
+    *) echo 'Use DEVICE=cpu, cuda or hybrid' >&2; exit 2 ;;
 esac
 export TGAT_NEGATIVE_POLICY=nonhistorical
 case "$condition" in C|D) export TGAT_NEGATIVE_POLICY=historical ;; esac
 export DATA_DIR="${DATA_DIR:-$PWD/data}" DATASET=tgbl-review SEED=0 EPOCHS=1 PATIENCE=1
-export TGAT_DEVICE=cpu TGAT_SCORING=joint PYTHONUNBUFFERED=1
+export TGAT_SCORING=joint PYTHONUNBUFFERED=1
 # A limit of one expands to the entire first day of that split.
 export MAX_TRAIN_EVENTS=10000 MAX_VAL_EVENTS=1 MAX_TEST_EVENTS=1
 export DYNGRAPHEVAL_MAX_TRAIN_EVENTS="$MAX_TRAIN_EVENTS" DYNGRAPHEVAL_MAX_VAL_EVENTS="$MAX_VAL_EVENTS"
@@ -33,8 +35,13 @@ mkdir -p "$NEG_CACHE_DIR"
 export MLFLOW_TRACKING_URI="sqlite:///$RESULTS_DIR/mlflow.db" MLFLOW_EXPERIMENT_NAME=review-smoke
 cp -R "$REPO_DIR/src/TGB_TPNet/." "$JOB_REPO_DIR/"
 exec 3>&1
-echo "Review $condition, one CPU training epoch. Validation and test on $TGAT_VALIDATION_DEVICE."
+echo "Review $condition, one $TGAT_DEVICE training epoch. Validation and test on $TGAT_VALIDATION_DEVICE."
 hpc_train "$model"
+if [[ ${TGAT_PROFILE:-} == 1 ]]; then
+    tr '\r' '\n' < "$RUN_DIR/run.log" | grep -E '\[profile\]|Train done|Val done' >&3
+    _cleanup_job_repo
+    exit 0
+fi
 echo "Training and validation completed. Testing the saved checkpoint." >&3
 export TGAT_DEVICE="$TGAT_VALIDATION_DEVICE"
 hpc_eval "$model"

@@ -166,6 +166,14 @@ if __name__ == "__main__":
         eval_neg_edge_sampler, eval_metric_name = \
         get_link_prediction_data(dataset_name=args.dataset_name, logger=logger, review_roles=True)
 
+    if os.environ.get("TGAT_RECENT_INDEX") == "1":
+        from utils.recent_index import RecentIndex
+
+        def get_neighbor_sampler(data, sample_neighbor_strategy, **kwargs):
+            if sample_neighbor_strategy != "recent":
+                raise ValueError("Packed history requires recent sampling")
+            return RecentIndex(data.src_node_ids, data.dst_node_ids, data.edge_ids, data.node_interact_times)
+
     train_neighbor_sampler = get_neighbor_sampler(
         data=train_data, sample_neighbor_strategy=args.sample_neighbor_strategy,
         time_scaling_factor=args.time_scaling_factor, seed=0)
@@ -456,7 +464,13 @@ if __name__ == "__main__":
                 random_projections.reset_random_projections()
 
             if controlled:
+                timer = None
+                if os.environ.get("TGAT_PROFILE") == "1":
+                    from recency_training import StageTimer
+                    timer = StageTimer(args.device)
                 controlled.start(train_data, _train_n, epoch)
+                if timer:
+                    timer.mark("schedule")
             train_losses, train_metrics = [], []
             train_idx_data_loader_tqdm = tqdm(train_idx_data_loader, ncols=120)
 
@@ -484,6 +498,8 @@ if __name__ == "__main__":
                         current_batch_end_time=batch_node_interact_times[-1])
                     batch_neg_node_interact_times = np.repeat(batch_node_interact_times, args.train_neg_num)
 
+                if controlled and timer:
+                    timer.mark("batch")
                 if args.model_name in ['TGAT', 'CAWN', 'TCL']:
                     batch_src_node_embeddings, batch_dst_node_embeddings = \
                         model[0].compute_src_dst_node_temporal_embeddings(
@@ -564,6 +580,8 @@ if __name__ == "__main__":
                     positive_logits=positive_probabilities,
                     negative_logits=negative_probabilities)
                 train_losses.append(loss.item())
+                if controlled and timer:
+                    timer.mark("forward_loss")
                 input_dict = {
                     "y_pred_pos": positive_probabilities,
                     "y_pred_neg": negative_probabilities.reshape(-1, args.train_neg_num),
@@ -583,14 +601,22 @@ if __name__ == "__main__":
                           f"| loss: {mean_loss:.4f} | train {eval_metric_name}: {mean_mrr:.4f} "
                           f"| {elapsed:.0f}s{_gpu_mem_str(args.device)}")
 
+                if controlled and timer:
+                    timer.mark("metrics_log")
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
+                if controlled and timer:
+                    timer.mark("backward_update")
+                    if (batch_idx + 1) % 50 == 0:
+                        timer.report(batch_idx + 1)
 
                 if args.model_name in ['JODIE', 'DyRep', 'TGN', 'PINT']:
                     model[0].memory_bank.detach_memory_bank()
 
             if controlled:
+                if timer:
+                    timer.report(len(train_idx_data_loader))
                 controlled.finish()
             train_elapsed = time.time() - epoch_start
             train_mean = controlled.mean if controlled else np.mean

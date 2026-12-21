@@ -63,6 +63,7 @@ def _apply_patches(repo_dir: str) -> None:
     patch_map = {
         "train_link_prediction.py": "train_link_prediction.py",
         "evaluate_models_utils.py": os.path.join("utils", "evaluate_models_utils.py"),
+        "EarlyStopping.py": os.path.join("utils", "EarlyStopping.py"),
     }
     for src_name, dst_rel in patch_map.items():
         src = os.path.join(patches_dir, src_name)
@@ -121,8 +122,8 @@ def main():
 
     train_cmd = (
         f"cd {args.repo_dir} && "
-        f"PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True "
-        f"{sys.executable} train_link_prediction.py "
+        f"PYTHONPATH={args.repo_dir} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True "
+        f"{sys.executable} _launch.py "
         f"  --model_name TGN "
         f"  --dataset_name {args.dataset} "
         f"  --num_runs 1 "

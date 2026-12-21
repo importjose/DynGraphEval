@@ -1,26 +1,45 @@
 [project]
 name = "dyngrapheval"
-version = "0.2.0"
+version = "0.3.0"
+description = "Research application for temporal graph link-prediction evaluation"
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0",
     "pandas>=2.0",
-    "torch>=2.0",
-    "torch-geometric>=2.5",
+    "torch==2.4.0",
+    "torch-geometric==2.6.1",
     "py-tgb>=2.2",
     "tqdm>=4.65",
     "pyyaml>=6.0",
-    "modal>=0.64",
-    "mlflow>=2.14",
-    "streamlit>=1.35",
-    "plotly>=5.20",
 ]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[project.optional-dependencies]
+train = [
+    "mlflow>=2.14",
+    "numba>=0.60",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "wandb>=0.17",
+]
+deploy = ["modal>=0.64"]
+viewer = [
+    "plotly>=5.20",
+    "streamlit>=1.35",
+]
+dev = []
+all = [
+    "mlflow>=2.14",
+    "numba>=0.60",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "wandb>=0.17",
+    "modal>=0.64",
+    "plotly>=5.20",
+    "streamlit>=1.35",
+]
 
-[tool.hatch.build.targets.wheel]
-# Run scripts from the repo root so that `models.*` and `evaluate.*`
-# resolve as top-level packages (no src/ wrapper needed).
-packages = ["models", "evaluate", "modal"]
+# This repository is an application, not an installable Python distribution.
+# Keeping it non-package avoids collisions between local top-level `models`
+# and the vendored TGB_TPNet `models` package.
+[tool.uv]
+package = false

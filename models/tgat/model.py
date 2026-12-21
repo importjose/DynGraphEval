@@ -23,6 +23,7 @@ import torch
 from tqdm import tqdm
 from torch_geometric.data import TemporalData
 
+from src.TGB_TPNet.utils.tgat_scoring import joint_embeddings, scoring_mode
 from ..base import BaseModel
 from ..tgn.tpnet_components import NeighborSampler, LinkPredictor
 from .tgat_components import TGAT
@@ -71,6 +72,9 @@ class TGATModel(BaseModel):
         self.batch_size    = batch_size
         self.num_neighbors = num_neighbors
         self.ckpt_path     = checkpoint_path
+        self.score_cache = None
+        self.scoring_mode = scoring_mode()
+        self.reuse_source = True
 
         self.train_data = train_data
         self.val_data   = val_data
@@ -220,27 +224,19 @@ class TGATModel(BaseModel):
                 if len(neg_dsts) == 0:
                     continue
 
-                src_1 = np.array([batch_src[idx]])
-                dst_1 = np.array([batch_dst[idx]])
-                t_1   = np.array([batch_times[idx]])
-
-                # Score positive
-                src_emb_p, dst_emb_p = self.backbone.compute_src_dst_node_temporal_embeddings(
-                    src_node_ids=src_1, dst_node_ids=dst_1,
-                    node_interact_times=t_1, num_neighbors=self.num_neighbors,
-                )
-                pos_score = self.link_predictor(src_emb_p, dst_emb_p).squeeze(-1).item()
-                del src_emb_p, dst_emb_p
-
-                # Score negatives
-                neg_srcs = np.full(len(neg_dsts), batch_src[idx], dtype=np.int64)
-                neg_ts   = np.full(len(neg_dsts), batch_times[idx])
-                src_emb_n, dst_emb_n = self.backbone.compute_src_dst_node_temporal_embeddings(
-                    src_node_ids=neg_srcs, dst_node_ids=neg_dsts,
-                    node_interact_times=neg_ts, num_neighbors=self.num_neighbors,
-                )
-                neg_scores = self.link_predictor(src_emb_n, dst_emb_n).squeeze(-1).cpu().numpy()
-                del src_emb_n, dst_emb_n
+                cache = self.score_cache
+                if cache is not None:
+                    key = cache.key(batch_src[idx], batch_dst[idx], batch_times[idx], neg_dsts)
+                    saved = cache.get(key, len(neg_dsts))
+                else:
+                    saved = None
+                if saved is not None:
+                    pos_score, neg_scores = saved
+                else:
+                    pos_score, neg_scores = self._score_query(
+                        batch_src[idx], batch_dst[idx], batch_times[idx], neg_dsts)
+                    if cache is not None:
+                        cache.put(key, pos_score, neg_scores)
 
                 input_dict = {
                     "y_pred_pos":  np.array([pos_score]),
@@ -249,6 +245,8 @@ class TGATModel(BaseModel):
                 }
                 perf_list.append(evaluator.eval(input_dict)["mrr"])
 
+            if self.score_cache is not None:
+                self.score_cache.flush()
             running_mrr = float(np.mean(perf_list)) if perf_list else 0.0
             pbar.set_postfix(mrr=f"{running_mrr:.4f}", elapsed=f"{time.time()-t0:.0f}s")
 
@@ -256,3 +254,33 @@ class TGATModel(BaseModel):
                 torch.cuda.empty_cache()
 
         return float(np.mean(perf_list)) if perf_list else 0.0
+
+    def _score_query(self, src, dst, timestamp, negatives):
+        times = np.array([timestamp])
+        if self.scoring_mode == "joint":
+            sources, destinations = joint_embeddings(
+                self.backbone, np.array([src]), np.array([dst]), times,
+                negatives, self.num_neighbors, self.reuse_source)
+            scores = self.link_predictor(sources, destinations).squeeze(-1).cpu().numpy()
+            return float(scores[0]), scores[1:]
+
+        # Exact legacy execution for the ongoing CPU study.
+
+        source, destination = self.backbone.compute_src_dst_node_temporal_embeddings(
+            src_node_ids=np.array([src]), dst_node_ids=np.array([dst]),
+            node_interact_times=times, num_neighbors=self.num_neighbors)
+        positive = self.link_predictor(source, destination).squeeze(-1).item()
+        negative_times = np.repeat(times, len(negatives))
+        if self.reuse_source:
+            # The sampler uses deterministic recent neighbors and TGAT is stateless.
+            sources = source.expand(len(negatives), -1)
+            destinations = self.backbone.compute_node_temporal_embeddings(
+                node_ids=negatives, node_interact_times=negative_times,
+                current_layer_num=self.backbone.num_layers, num_neighbors=self.num_neighbors)
+        else:
+            sources, destinations = self.backbone.compute_src_dst_node_temporal_embeddings(
+                src_node_ids=np.full(len(negatives), src, dtype=np.int64),
+                dst_node_ids=negatives, node_interact_times=negative_times,
+                num_neighbors=self.num_neighbors)
+        scores = self.link_predictor(sources, destinations).squeeze(-1).cpu().numpy()
+        return positive, scores

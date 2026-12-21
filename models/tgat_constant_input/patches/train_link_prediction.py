@@ -1,0 +1,1 @@
+../../tgat/patches/train_link_prediction.py

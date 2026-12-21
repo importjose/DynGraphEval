@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/ZN/t9EoTmJLjhlHhm2l7Hew3chk</id>
+  <title>arXiv Query: search_query=&amp;id_list=2309.15730&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:55:00Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2309.15730" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2309.15730v3</id>
+    <title>Temporal graph models fail to capture global temporal dynamics</title>
+    <updated>2023-12-08T13:54:55Z</updated>
+    <link href="https://arxiv.org/abs/2309.15730v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2309.15730v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A recently released Temporal Graph Benchmark is analyzed in the context of Dynamic Link Property Prediction. We outline our observations and propose a trivial optimization-free baseline of "recently popular nodes" outperforming other methods on medium and large-size datasets in the Temporal Graph Benchmark. We propose two measures based on Wasserstein distance which can quantify the strength of short-term and long-term global dynamics of datasets. By analyzing our unexpectedly strong baseline, we show how standard negative sampling evaluation can be unsuitable for datasets with strong temporal dynamics. We also show how simple negative-sampling can lead to model degeneration during training, resulting in impossible to rank, fully saturated predictions of temporal graph networks. We propose improved negative sampling schemes for both training and evaluation and prove their usefulness. We conduct a comparison with a model trained non-contrastively without negative sampling. Our results provide a challenging baseline and indicate that temporal graph network architectures need deep rethinking for usage in problems with significant global dynamics, such as social media, cryptocurrency markets or e-commerce. We open-source the code for baselines, measures and proposed negative sampling schemes.</summary>
+    <category term="cs.IR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-09-27T15:36:45Z</published>
+    <arxiv:primary_category term="cs.IR"/>
+    <author>
+      <name>Michał Daniluk</name>
+    </author>
+    <author>
+      <name>Jacek Dąbrowski</name>
+    </author>
+  </entry>
+</feed>

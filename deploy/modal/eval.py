@@ -2,8 +2,8 @@
 Modal evaluation app for DynGraphEval.
 
 Run from the DynGraphEval root directory:
-    modal run modal/eval.py --model tgn
-    modal run modal/eval.py --model tgn --checkpoint /data/checkpoints/tgn/tgbl-wiki/run0.pkl
+    modal run deploy/modal/eval.py --model tgn
+    modal run deploy/modal/eval.py --model tgn --checkpoint /data/checkpoints/tgn/tgbl-wiki/run0.pkl
 
 Prints Standard MRR + Recency MRR results as JSON.
 """
@@ -13,6 +13,7 @@ import sys
 import json
 import datetime
 import time
+import hashlib
 
 import modal
 import mlflow
@@ -277,9 +278,26 @@ def evaluate(
         os.makedirs(results_dir, exist_ok=True)
         ts = time.strftime("%Y%m%d_%H%M%S")
         volume_path = os.path.join(results_dir, f"{model}_{dataset}_{ts}.json")
+        per_event_path = os.path.splitext(volume_path)[0] + ".per_event.jsonl"
+        digest = hashlib.sha256()
+        count = 0
+        with open(per_event_path, "wb") as per_event_file:
+            for protocol_key in ("recency_frozen", "recency_online"):
+                for event in results[protocol_key].pop("_per_event"):
+                    line = (json.dumps(event, sort_keys=True) + "\n").encode()
+                    per_event_file.write(line)
+                    digest.update(line)
+                    count += 1
+        results["per_event_artifact"] = {
+            "path": per_event_path,
+            "sha256": digest.hexdigest(),
+            "n_records": count,
+            "format": "jsonl",
+        }
         with open(volume_path, "w") as f:
             json.dump(results, f, indent=2)
         mlflow.log_artifact(volume_path, artifact_path="results")
+        mlflow.log_artifact(per_event_path, artifact_path="results")
         if checkpoint and os.path.isfile(str(checkpoint)):
             mlflow.log_artifact(checkpoint, artifact_path="checkpoints")
 
@@ -303,10 +321,10 @@ def main(
     CLI entrypoint.
 
     Examples:
-        modal run modal/eval.py --model tgn                    # latest checkpoint
-        modal run modal/eval.py --model tgn --seed 42          # run42.pkl
-        modal run modal/eval.py --model tgn --seed 123         # run123.pkl
-        modal run modal/eval.py --model tgn --checkpoint /data/checkpoints/tgn/tgbl-wiki/run42.pkl
+        modal run deploy/modal/eval.py --model tgn                    # latest checkpoint
+        modal run deploy/modal/eval.py --model tgn --seed 42          # run42.pkl
+        modal run deploy/modal/eval.py --model tgn --seed 123         # run123.pkl
+        modal run deploy/modal/eval.py --model tgn --checkpoint /data/checkpoints/tgn/tgbl-wiki/run42.pkl
     """
     result = evaluate.remote(
         model=model,

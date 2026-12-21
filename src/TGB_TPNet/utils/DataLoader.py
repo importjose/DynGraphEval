@@ -5,6 +5,7 @@ import numpy as np
 import random
 import pandas as pd
 from tgb.linkproppred.dataset import LinkPropPredDataset
+from .tgb_paths import tgb_root
 
 
 class CustomizedDataset(Dataset):
@@ -27,6 +28,51 @@ class CustomizedDataset(Dataset):
 
     def __len__(self):
         return len(self.indices_list)
+
+
+def complete_timestamp_prefix_length(interact_times, stop=None):
+    """Return a bounded prefix length extended through its final timestamp."""
+    times = np.asarray(interact_times)
+    if stop is None:
+        stop = len(times)
+    stop = min(max(int(stop), 0), len(times))
+    if 0 < stop < len(times):
+        while stop < len(times) and times[stop] == times[stop - 1]:
+            stop += 1
+    return stop
+
+
+def get_timestamp_grouped_idx_data_loader(interact_times, batch_size: int, stop=None):
+    """Pack complete equal-timestamp groups into deterministic event batches.
+
+    A batch closes once its event count reaches or exceeds ``batch_size``. An
+    equal-time group is never split, so a batch may be slightly larger than the
+    target. Events inside a batch share the pre-batch model state.
+    """
+    times = np.asarray(interact_times)
+    times = times[:complete_timestamp_prefix_length(times, stop)]
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    if len(times) > 1 and np.any(times[:-1] > times[1:]):
+        raise ValueError("event stream must be sorted by timestamp")
+
+    batches = []
+    batch_start = 0
+    batch_count = 0
+    group_start = 0
+    while group_start < len(times):
+        group_end = group_start + 1
+        while group_end < len(times) and times[group_end] == times[group_start]:
+            group_end += 1
+        batch_count += group_end - group_start
+        if batch_count >= batch_size:
+            batches.append(torch.arange(batch_start, group_end, dtype=torch.long))
+            batch_start = group_end
+            batch_count = 0
+        group_start = group_end
+    if batch_start < len(times):
+        batches.append(torch.arange(batch_start, len(times), dtype=torch.long))
+    return batches
 
 
 def get_idx_data_loader(indices_list: list, batch_size: int, shuffle: bool):
@@ -100,7 +146,7 @@ data_num_edges_map = {
 }
 
 
-def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
+def get_link_prediction_data(dataset_name: str, logger: logging.Logger, review_roles=False):
     """
     generate data for link prediction task (inductive & transductive settings)
     :param dataset_name: str, dataset name
@@ -110,7 +156,7 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     """
 
     dataset = LinkPropPredDataset(
-        name=dataset_name, root="datasets", preprocess=True)
+        name=dataset_name, root=tgb_root("datasets"), preprocess=True)
     data = dataset.full_data
 
     src_node_ids = data['sources'].astype(np.longlong)
@@ -128,9 +174,21 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     num_edges = edge_raw_features.shape[0]
     assert num_edges == data_num_edges_map[dataset_name], 'Number of edges are not matched!'
 
+    separate = dataset_name == "tgbl-review" and review_roles
+    if separate:
+        from .review_roles import ReviewNegatives, product_offset
+        offset = product_offset(src_node_ids)
+        max_product = int(dst_node_ids.max())
+        dst_node_ids += offset
+        logger.info("Review product offset %d", offset)
+
     # union to get node set
     num_nodes = len(set(src_node_ids) | set(dst_node_ids))
     assert num_nodes == data_num_nodes_map[dataset_name], f'Number of nodes are not matched! {num_nodes} vs {data_num_nodes_map[dataset_name]}'
+
+    if separate:
+        # Gaps in the product namespace are legal official negatives.
+        num_nodes = offset + max_product + 1
 
     assert src_node_ids.min() == 0 or dst_node_ids.min(
     ) == 0, "Node index should start from 0!"
@@ -147,7 +205,10 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     test_mask = dataset.test_mask
     eval_neg_edge_sampler = dataset.negative_sampler
     dataset.load_val_ns()
-    dataset.load_test_ns()
+    if separate:
+        eval_neg_edge_sampler = ReviewNegatives(eval_neg_edge_sampler, offset, max_product)
+    else:
+        dataset.load_test_ns()
     eval_metric_name = dataset.eval_metric
 
     # note that in our data preprocess pipeline, we add an extra node and edge with index 0 as the padded node/edge for convenience of model computation,

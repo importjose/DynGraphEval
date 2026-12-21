@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/WXWnVwO5RBp+gLkwvQYJo6pIdRY</id>
+  <title>arXiv Query: search_query=&amp;id_list=2006.10637&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:44:58Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2006.10637" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2006.10637v3</id>
+    <title>Temporal Graph Networks for Deep Learning on Dynamic Graphs</title>
+    <updated>2020-10-09T11:39:32Z</updated>
+    <link href="https://arxiv.org/abs/2006.10637v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2006.10637v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Graph Neural Networks (GNNs) have recently become increasingly popular due to their ability to learn complex systems of relations or interactions arising in a broad spectrum of problems ranging from biology and particle physics to social networks and recommendation systems. Despite the plethora of different models for deep learning on graphs, few approaches have been proposed thus far for dealing with graphs that present some sort of dynamic nature (e.g. evolving features or connectivity over time). In this paper, we present Temporal Graph Networks (TGNs), a generic, efficient framework for deep learning on dynamic graphs represented as sequences of timed events. Thanks to a novel combination of memory modules and graph-based operators, TGNs are able to significantly outperform previous approaches being at the same time more computationally efficient. We furthermore show that several previous models for learning on dynamic graphs can be cast as specific instances of our framework. We perform a detailed ablation study of different components of our framework and devise the best configuration that achieves state-of-the-art performance on several transductive and inductive prediction tasks for dynamic graphs.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2020-06-18T16:06:18Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Emanuele Rossi</name>
+    </author>
+    <author>
+      <name>Ben Chamberlain</name>
+    </author>
+    <author>
+      <name>Fabrizio Frasca</name>
+    </author>
+    <author>
+      <name>Davide Eynard</name>
+    </author>
+    <author>
+      <name>Federico Monti</name>
+    </author>
+    <author>
+      <name>Michael Bronstein</name>
+    </author>
+  </entry>
+</feed>

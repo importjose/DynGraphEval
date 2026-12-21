@@ -1,0 +1,397 @@
+{
+  "canonical_train_batches": {
+    "count": 552,
+    "max_eligible": 166,
+    "median_eligible": 107.0,
+    "min_eligible": 11,
+    "target_events": 200,
+    "zero_eligible_count": 0
+  },
+  "dataset": "tgbl-wiki",
+  "definitions": {
+    "historical_pool": "globally strict-prior destinations previously visited by source, excluding all same-time positives",
+    "history_cutoff": "strict timestamp less than query; timestamp group updated after annotation",
+    "legacy_expected_values": "sum of exact per-event probabilities under uniform draws from full training destination universe; categories may overlap",
+    "loss_mask": "both pools nonempty; training split only; events remain in history",
+    "nonhistorical_pool": "globally strict-prior destinations never visited by source, excluding all same-time positives"
+  },
+  "distinct_sources": {
+    "test": 2776,
+    "train": 6523,
+    "val": 2470
+  },
+  "eligible_train_support": {
+    "by_gap": {
+      "1d_to_1w": {
+        "distinct_sources": 1437,
+        "events": 4181,
+        "historical_pool_size": {
+          "max": 67.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 4.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 843.0,
+          "min": 370.0,
+          "p25": 770.0,
+          "p75": 906.0
+        }
+      },
+      "1h_to_1d": {
+        "distinct_sources": 1203,
+        "events": 10638,
+        "historical_pool_size": {
+          "max": 380.0,
+          "median": 3.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 6.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 829.0,
+          "min": 55.0,
+          "p25": 718.0,
+          "p75": 892.0
+        }
+      },
+      "1w_plus": {
+        "distinct_sources": 503,
+        "events": 517,
+        "historical_pool_size": {
+          "max": 14.0,
+          "median": 1.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 2.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 889.0,
+          "min": 723.0,
+          "p25": 846.0,
+          "p75": 934.0
+        }
+      },
+      "no_source_history": {
+        "distinct_sources": 0,
+        "events": 0,
+        "historical_pool_size": {},
+        "nonhistorical_pool_size": {}
+      },
+      "under_1h": {
+        "distinct_sources": 1400,
+        "events": 40656,
+        "historical_pool_size": {
+          "max": 381.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 6.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 836.0,
+          "min": 21.0,
+          "p25": 730.0,
+          "p75": 897.0
+        }
+      }
+    },
+    "by_gap_and_novelty": {
+      "1d_to_1w|explore": {
+        "distinct_sources": 1149,
+        "events": 2081,
+        "historical_pool_size": {
+          "max": 59.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 4.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 830.0,
+          "min": 370.0,
+          "p25": 736.0,
+          "p75": 887.0
+        }
+      },
+      "1d_to_1w|return": {
+        "distinct_sources": 848,
+        "events": 2100,
+        "historical_pool_size": {
+          "max": 67.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 3.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 949.0,
+          "median": 858.0,
+          "min": 390.0,
+          "p25": 795.75,
+          "p75": 917.0
+        }
+      },
+      "1h_to_1d|explore": {
+        "distinct_sources": 872,
+        "events": 2332,
+        "historical_pool_size": {
+          "max": 372.0,
+          "median": 4.0,
+          "min": 1.0,
+          "p25": 2.0,
+          "p75": 11.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 949.0,
+          "median": 780.0,
+          "min": 55.0,
+          "p25": 642.0,
+          "p75": 857.0
+        }
+      },
+      "1h_to_1d|return": {
+        "distinct_sources": 920,
+        "events": 8306,
+        "historical_pool_size": {
+          "max": 380.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 5.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 838.0,
+          "min": 101.0,
+          "p25": 740.0,
+          "p75": 902.0
+        }
+      },
+      "1w_plus|explore": {
+        "distinct_sources": 440,
+        "events": 450,
+        "historical_pool_size": {
+          "max": 14.0,
+          "median": 1.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 2.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 889.5,
+          "min": 723.0,
+          "p25": 845.25,
+          "p75": 935.0
+        }
+      },
+      "1w_plus|return": {
+        "distinct_sources": 67,
+        "events": 67,
+        "historical_pool_size": {
+          "max": 7.0,
+          "median": 1.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 2.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 946.0,
+          "median": 876.0,
+          "min": 733.0,
+          "p25": 847.5,
+          "p75": 923.5
+        }
+      },
+      "no_source_history|explore": {
+        "distinct_sources": 0,
+        "events": 0,
+        "historical_pool_size": {},
+        "nonhistorical_pool_size": {}
+      },
+      "no_source_history|return": {
+        "distinct_sources": 0,
+        "events": 0,
+        "historical_pool_size": {},
+        "nonhistorical_pool_size": {}
+      },
+      "under_1h|explore": {
+        "distinct_sources": 674,
+        "events": 2158,
+        "historical_pool_size": {
+          "max": 381.0,
+          "median": 8.0,
+          "min": 1.0,
+          "p25": 2.0,
+          "p75": 54.75
+        },
+        "nonhistorical_pool_size": {
+          "max": 948.0,
+          "median": 725.0,
+          "min": 21.0,
+          "p25": 589.0,
+          "p75": 840.0
+        }
+      },
+      "under_1h|return": {
+        "distinct_sources": 1263,
+        "events": 38498,
+        "historical_pool_size": {
+          "max": 380.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 5.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 839.0,
+          "min": 32.0,
+          "p25": 741.0,
+          "p75": 899.0
+        }
+      }
+    },
+    "by_novelty": {
+      "explore": {
+        "distinct_sources": 1935,
+        "events": 7021,
+        "historical_pool_size": {
+          "max": 381.0,
+          "median": 3.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 10.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 801.0,
+          "min": 21.0,
+          "p25": 658.0,
+          "p75": 869.0
+        }
+      },
+      "return": {
+        "distinct_sources": 1423,
+        "events": 48971,
+        "historical_pool_size": {
+          "max": 380.0,
+          "median": 2.0,
+          "min": 1.0,
+          "p25": 1.0,
+          "p75": 5.0
+        },
+        "nonhistorical_pool_size": {
+          "max": 950.0,
+          "median": 840.0,
+          "min": 32.0,
+          "p25": 742.0,
+          "p75": 900.0
+        }
+      }
+    }
+  },
+  "event_annotations": {
+    "count": 157474,
+    "path": "event_annotations.jsonl",
+    "sha256": "5b310f9c2299b999af3eb4dba51abf5cdaebbea47e3d730a3dd174fe09819861"
+  },
+  "events": {
+    "test": 23621,
+    "train": 110232,
+    "val": 23621
+  },
+  "gap": {
+    "test": {
+      "1d_to_1w": 1950,
+      "1h_to_1d": 4140,
+      "1w_plus": 574,
+      "no_source_history": 900,
+      "under_1h": 16057
+    },
+    "train": {
+      "1d_to_1w": 6542,
+      "1h_to_1d": 16915,
+      "1w_plus": 774,
+      "no_source_history": 6524,
+      "under_1h": 79477
+    },
+    "val": {
+      "1d_to_1w": 1590,
+      "1h_to_1d": 3543,
+      "1w_plus": 422,
+      "no_source_history": 804,
+      "under_1h": 17262
+    }
+  },
+  "generated_utc": "2026-12-17T03:22:35.682729+00:00",
+  "legacy_destination_universe_size": 952,
+  "legacy_expected": {
+    "historical_noncurrent_draws": 500.5630252099808,
+    "not_yet_observed_draws": 20925.527310935646,
+    "positive_collisions": 115.78991596662566,
+    "same_time_positive_draws": 115.80042016830633
+  },
+  "policy_version": 1,
+  "schema_version": 1,
+  "strict_novelty": {
+    "test": {
+      "explore": 2544,
+      "return": 21077
+    },
+    "train": {
+      "explore": 13545,
+      "return": 96687
+    },
+    "val": {
+      "explore": 2168,
+      "return": 21453
+    }
+  },
+  "train_eligible_distinct_sources": 1935,
+  "train_loss": {
+    "both_empty": 1,
+    "eligible": 55992,
+    "historical_empty": 54239
+  },
+  "train_loss_by_gap": {
+    "1d_to_1w": {
+      "eligible": 4181,
+      "historical_empty": 2361
+    },
+    "1h_to_1d": {
+      "eligible": 10638,
+      "historical_empty": 6277
+    },
+    "1w_plus": {
+      "eligible": 517,
+      "historical_empty": 257
+    },
+    "no_source_history": {
+      "both_empty": 1,
+      "historical_empty": 6523
+    },
+    "under_1h": {
+      "eligible": 40656,
+      "historical_empty": 38821
+    }
+  },
+  "train_loss_by_novelty": {
+    "explore": {
+      "both_empty": 1,
+      "eligible": 7021,
+      "historical_empty": 6523
+    },
+    "return": {
+      "eligible": 48971,
+      "historical_empty": 47716
+    }
+  }
+}

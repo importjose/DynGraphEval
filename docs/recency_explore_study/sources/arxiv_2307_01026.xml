@@ -1,0 +1,53 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/BVfE4KSWkHE07oVJX5kpzjKNn+U</id>
+  <title>arXiv Query: search_query=&amp;id_list=2307.01026&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-17T02:44:59Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=2307.01026" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2307.01026v2</id>
+    <title>Temporal Graph Benchmark for Machine Learning on Temporal Graphs</title>
+    <updated>2023-09-27T22:04:41Z</updated>
+    <link href="https://arxiv.org/abs/2307.01026v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2307.01026v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We present the Temporal Graph Benchmark (TGB), a collection of challenging and diverse benchmark datasets for realistic, reproducible, and robust evaluation of machine learning models on temporal graphs. TGB datasets are of large scale, spanning years in duration, incorporate both node and edge-level prediction tasks and cover a diverse set of domains including social, trade, transaction, and transportation networks. For both tasks, we design evaluation protocols based on realistic use-cases. We extensively benchmark each dataset and find that the performance of common models can vary drastically across datasets. In addition, on dynamic node property prediction tasks, we show that simple methods often achieve superior performance compared to existing temporal graph models. We believe that these findings open up opportunities for future research on temporal graphs. Finally, TGB provides an automated machine learning pipeline for reproducible and accessible temporal graph research, including data loading, experiment setup and performance evaluation. TGB will be maintained and updated on a regular basis and welcomes community feedback. TGB datasets, data loaders, example codes, evaluation setup, and leaderboards are publicly available at https://tgb.complexdatalab.com/.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2023-07-03T13:58:20Z</published>
+    <arxiv:comment>20 pages, 7 figures, 7 tables, accepted at NeurIPS 2023 Datasets and Benchmarks Track</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Shenyang Huang</name>
+    </author>
+    <author>
+      <name>Farimah Poursafaei</name>
+    </author>
+    <author>
+      <name>Jacob Danovitch</name>
+    </author>
+    <author>
+      <name>Matthias Fey</name>
+    </author>
+    <author>
+      <name>Weihua Hu</name>
+    </author>
+    <author>
+      <name>Emanuele Rossi</name>
+    </author>
+    <author>
+      <name>Jure Leskovec</name>
+    </author>
+    <author>
+      <name>Michael Bronstein</name>
+    </author>
+    <author>
+      <name>Guillaume Rabusseau</name>
+    </author>
+    <author>
+      <name>Reihaneh Rabbany</name>
+    </author>
+  </entry>
+</feed>

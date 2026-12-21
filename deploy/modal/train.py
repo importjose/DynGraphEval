@@ -2,9 +2,9 @@
 Modal training app for DynGraphEval models.
 
 Run from the DynGraphEval root directory:
-    modal run modal/train.py                          # TGN (default)
-    modal run modal/train.py --model graphmixer
-    modal run modal/train.py --dataset tgbl-wiki --epochs 50 --patience 5
+    modal run deploy/modal/train.py                          # TGN (default)
+    modal run deploy/modal/train.py --model graphmixer
+    modal run deploy/modal/train.py --dataset tgbl-wiki --epochs 50 --patience 5
 
 Persistence:
     Datasets and checkpoints are stored in a Modal Volume ('dyngrapheval-data').
@@ -139,12 +139,15 @@ class TrainJob:
             "--checkpoints_dir", os.path.join(CHECKPOINTS_DIR, model),
         ]
         # TGN, TGAT, and their fixed-enc variants use num_heads; GraphMixer does not
-        if model in ("tgn", "tgat", "tgn_fixed_enc", "tgat_fixed_enc", "tgn_no_enc"):
+        if model in ("tgn", "tgat", "tgn_fixed_enc", "tgat_fixed_enc", "tgn_no_enc", "tgat_no_enc"):
             cmd += ["--num_heads", str(num_heads)]
         env = os.environ.copy()
         env["PYTHONUNBUFFERED"] = "1"
         env["MLFLOW_TRACKING_URI"]    = f"sqlite:////{VOLUME_PATH}/mlflow.db"
         env["MLFLOW_EXPERIMENT_NAME"] = "dyngrapheval-training"
+        # MultiScaleGraphMixer patches GraphMixer in TGB_TPNet via env var
+        if model == "graphmixer_multiscale":
+            env["MULTISCALE_GRAPHMIXER"] = "1"
 
         try:
             proc = subprocess.Popen(
@@ -183,9 +186,9 @@ def main(
     CLI entrypoint.
 
     Examples:
-        modal run modal/train.py
-        modal run modal/train.py --model graphmixer
-        modal run modal/train.py --dataset tgbl-wiki --epochs 100 --seed 1
+        modal run deploy/modal/train.py
+        modal run deploy/modal/train.py --model graphmixer
+        modal run deploy/modal/train.py --dataset tgbl-wiki --epochs 100 --seed 1
     """
     job = TrainJob()
     job.run.remote(

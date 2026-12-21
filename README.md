@@ -1,142 +1,323 @@
 # DynGraphEval
 
-Evaluation framework for temporal graph link prediction models on the [TGB](https://tgb.complexdatalab.com/) benchmark. Designed to isolate *what temporal graph models actually learn* — beyond the standard leaderboard metric.
+Research code for auditing elapsed-time encoding in temporal graph link-prediction models on [TGB](https://tgb.complexdatalab.com/).
 
-**[Full documentation →](https://importjose.github.io/DynGraphEval/)**
+> **Research status:** Phase 1 correctness and provenance work is active. Existing tgbl-wiki numbers are exploratory, not confirmatory. See [`docs/PHASE1_AUDIT.md`](docs/PHASE1_AUDIT.md) before interpreting results.
 
----
+## Questions
 
-## Motivation
+- Does explicit elapsed time improve prediction beyond temporal neighbor selection and memory?
+- Do learned time-encoder parameters help?
+- How much temporal precision is useful?
+- Do TGN, TGAT, and GraphMixer consume time differently?
 
-Standard MRR measures whether a model can rank a link above distractors. But temporal graph models are supposed to do something harder: **predict the next event in a stream**, not just recognize that a link has historically existed. A model can score well on Standard MRR by learning a simple recency heuristic, without genuinely reasoning about time.
+The evaluator reports Standard MRR, Recency MRR, pre-test Return/Explore strata, and capped-K recency curves. These metrics currently use different candidate and eligibility populations; the protocol limitations are documented in the Phase 1 audit.
 
-This framework decomposes evaluation along two axes:
+## TGAT recency study
 
-1. **Recency MRR** — negatives are the *K most recently visited* unique destinations for each source, ordered most-recent-first. This directly tests whether a model can separate the true next link from the links it just visited.
-2. **Return vs. Explore split** — each test edge is labeled as *Return* (source has visited this destination before) or *Explore* (never visited). Measures whether a model's advantage comes from recall or generalization.
-3. **K-curve** — Recency MRR computed at K ∈ {10, 20, 50, 100, 500, 999} from a single evaluation pass. Shows at what temporal depth a model's memory stops being useful.
-
----
-
-## Key Findings (tgbl-wiki, seed=0)
-
-### The 2×2 Architectural Matrix
-
-|  | Trainable encoder | Fixed encoder |
-|--|:--:|:--:|
-| **Memory bank** | TGN | TGN+FixedEnc |
-| **No memory** | TGAT | GraphMixer |
-
-| Model | Memory Bank | Time Encoder | Standard MRR | Recency MRR | Return MRR | Explore MRR | Return/Explore Gap |
-|-------|:-----------:|:------------:|:---:|:---:|:---:|:---:|:---:|
-| EdgeBank | ✓ | — | 0.495 | 0.362 | 0.392 | 0.284 | 0.108 |
-| TGN | ✓ | Trainable | 0.601 | 0.789 | 0.821 | 0.708 | 0.113 |
-| TGN+FixedEnc | ✓ | Fixed | **0.692** | 0.804 | 0.837 | 0.720 | 0.117 |
-| TGAT | ✗ | Trainable | 0.568 | 0.773 | 0.797 | 0.711 | 0.086 |
-| GraphMixer | ✗ | Fixed | 0.549 | **0.821** | **0.834** | **0.787** | **0.047** |
-
-### Key observations
-
-**Fixed encoder is competitive with trainable** — TGN+FixedEnc matches or exceeds TGN across all metrics. The learnable time encoder provides no meaningful benefit; the memory bank alone drives Standard MRR differences within that row.
-
-**GraphMixer has the smallest Return/Explore gap (0.047)** despite having neither a memory bank nor a learned encoder. It generalizes best to unseen (Explore) edges — the opposite of what a recency-biased model would do.
-
-**EdgeBank collapses on Explore edges (0.284)** — pure memorization fails on novel interactions, as expected. Its Return/Explore gap (0.108) is similar to TGN's (0.113), showing that a full GNN with memory adds little over a lookup table for return edges.
-
-**Standard MRR vs Recency MRR inversion holds** — the model with the highest Standard MRR (TGN+FixedEnc) does not win Recency MRR (GraphMixer). The trainable time encoder learns to upweight recent neighbors, inflating recency negative scores and making the true next link harder to rank.
-
-### K-curve: flat for all models
-
-| Model | K=10 | K=20 | K=50 | K=100 | K=999 | Drop |
-|-------|:---:|:---:|:---:|:---:|:---:|:---:|
-| TGN | 0.802 | 0.794 | 0.791 | 0.790 | 0.789 | −0.013 |
-| TGN+FixedEnc | 0.816 | 0.809 | 0.806 | 0.805 | 0.804 | −0.012 |
-| TGAT | 0.785 | 0.778 | 0.774 | 0.773 | 0.773 | −0.012 |
-| GraphMixer | **0.835** | **0.828** | **0.824** | **0.822** | **0.821** | −0.014 |
-
-All models drop only 0.012–0.014 from K=10 to K=999. Architectural bias is fully expressed at K=10 — adding more historically-recent negatives beyond the first 10 does not change the ranking.
-
----
-
-## Project Structure
-
-```
-DynGraphEval/
-├── models/
-│   ├── base.py                  # BaseModel ABC (load_checkpoint, warmup, evaluate)
-│   ├── tgn/
-│   │   ├── model.py             # Centralized TGN wrapper
-│   │   ├── tpnet_components.py  # NeighborSampler, TimeEncoder, MemoryModel, LinkPredictor
-│   │   └── train.py
-│   ├── graphmixer/
-│   │   ├── model.py             # GraphMixerModel wrapper (no memory, fixed encoder)
-│   │   ├── graphmixer_components.py
-│   │   └── train.py
-│   ├── tgat/
-│   │   ├── model.py             # TGATModel wrapper (no memory, trainable encoder)
-│   │   ├── tgat_components.py
-│   │   └── train.py
-│   ├── tpnet/
-│   │   ├── model.py             # TPNetModel wrapper
-│   │   └── train.py
-│   └── tgn_fixed_enc/
-│       └── train.py             # TGN ablation: frozen time encoder
-├── evaluate/
-│   ├── evaluator.py             # Standard MRR + Recency MRR + Return/Explore + K-curve
-│   ├── negative_sampler.py      # RecencyNegativeGenerator + NegativeSampler
-│   └── partition.py             # Source-node partitioning
-├── modal/
-│   ├── train.py                 # Modal training app (A10 GPU)
-│   └── eval.py                  # Modal eval app (T4 GPU)
-├── results/                     # Eval output JSONs
-└── docs/                        # GitHub Pages documentation
-```
-
----
-
-## Usage
-
-### Training on Modal
+From the checkout root, run `make help` to see available commands.
+Install uv first, then use these commands for local development.
 
 ```bash
-modal run --detach modal/train.py --model tgn
-modal run --detach modal/train.py --model graphmixer
-modal run --detach modal/train.py --model tgat
-modal run --detach modal/train.py --model tgn_fixed_enc
+make setup             # Python 3.11, locked dependencies and training extras
+make doctor            # Environment and device information
+make test              # CPU regression tests
+make data              # Fetch tgbl-wiki if missing and check both full masks
+make check             # Both tests and data verification
+make progress          # Follow latest full local run in place, Ctrl+C exits the viewer
+make status            # Print one snapshot of the latest full local run
+make hpc-study-plan    # Print the 12 conditions locally, without SSH or Slurm
 ```
 
-Checkpoints are saved to `/data/checkpoints/{model}/{dataset}/run0.pkl` on a Modal Volume.
+The environment lives under `.venv/`. The dataset lives separately under
+`data/datasets/tgbl_wiki/`. Override `LOCAL_DATA` to change the data directory.
+Only explicit training targets launch experiments.
+Run `make local-full` in a dedicated terminal for a fresh 50-epoch CPU job
+(condition A, seed 0). This uses every training and test event. For checkpoint
+selection every five epochs, it scores one fixed batch per 20 consecutive
+validation batches (1,179 of 23,621 events on tgbl-wiki). Use
+`make local-full LOCAL_VALIDATION=full` to score the entire validation split.
+Full validation also saves both scores in `validation_comparison.jsonl` to
+compare checkpoint rankings. The command displays progress directly. Keep its terminal open.
+Each attempt gets its own log and checkpoints. Interrupted attempts are preserved
+and `make local-full` always starts at epoch 1.
 
-### Evaluation on Modal
+To recover an interrupted condition A CPU run, use
+`make local-resume RUN=local-full-A-dge-tgat.<id>` with the directory name
+from `data/runs/tgbl-wiki/tgat/seed0/`. Use the same `LOCAL_VALIDATION` mode.
+Recovery writes a separate attempt, restores the optimizer and best checkpoint,
+and repeats any validation due for the latest saved epoch before continuing.
+Legacy snapshots lack RNG state. Their replacement seed and parent checkpoint
+are recorded in `sampling.json`. New CPU snapshots include RNG state.
+If a tracking server is unavailable, prefix the command with
+`MLFLOW_TRACKING_URI="sqlite:///$PWD/data/recovery-mlflow.db"`.
+ `make local-smoke` runs four
+one-epoch CPU checks on small timestamp-complete prefixes. On a supported Mac
+use `make local-smoke DEVICE=mps`. Outputs go under `data/runs/`.
+See the [study handoff](docs/recency_explore_study/HANDOFF.md) for the
+separate GPU smoke and full-matrix submission steps.
+
+## Tracked local studies
+
+Use `make mlflow-check` to query the tracking API and
+`make local-mlflow CONDITION=B SEED=0` to train and test a single condition.
+The second command checks the API before starting. The default server is
+`http://localhost:5050`. Set `MLFLOW_SERVER` to override it. Conditions A/B use
+nonhistorical negatives and C/D use historical negatives. A/C use learned time
+and B/D use zero time. Seeds are 0, 1 and 2. Match the validation mode across jobs.
+After evaluation, the launcher verifies the checkpoint and per-event file,
+writes `strict_novelty.json`, and logs the strict test metrics to the training run.
+
+### CPU training with GPU validation and testing
+
+Run `make local-smoke DEVICE=hybrid` first. This checks all four conditions
+and verifies the device used at each phase. For a fresh tracked job use
+`make local-mlflow CONDITION=A SEED=2 DEVICE=hybrid`. The optimizer and
+training parameters stay on CPU. Each validation uses a temporary MPS copy,
+then the selected CPU checkpoint is loaded on MPS for testing. Both use joint
+scoring. Results use `local-hybrid-` directories and the separate MLflow
+experiment `dyngrapheval-hybrid-joint`. GPU validation can select a different
+best epoch. Keep these results identified separately from legacy CPU runs.
+Hybrid mode requires MPS and supports fresh jobs only.
+
+### Training on Apple Silicon
+
+For a small matched comparison, run `make compare-training`. It trains
+condition A, seed 0 sequentially on CPU and MPS for three epochs using
+5,000 training events, 100 validation events and 200 test events. Both
+checkpoints are scored on CPU with joint scoring. Validation runs once at
+the end. The command checks matching schedules and uses separate local
+tracking databases under `data/benchmarks/`. This is a diagnostic only.
+
+After `make gpu-check`, use `make local-mlflow CONDITION=A SEED=2 DEVICE=mps`
+for a fresh job with MPS training, validation and testing. This uses joint
+scoring, directories starting with `local-mps-` and the separate MLflow
+experiment `dyngrapheval-mps-joint`. Use the same device and scoring mode
+across all conditions in a comparison. CPU remains the default. The CPU
+resume command cannot restore a GPU run.
+
+## Test a saved TGAT checkpoint locally
+
+Run one command from the project root. Each command shows live progress and
+writes details to a new log. It never invokes training.
+
+| Command | Scope |
+| --- | --- |
+| `make test-quick` | Exploratory sample of one complete timestamp group per 20 chronological groups |
+| `make test-full` | All test events using the latest trained condition A checkpoint |
+| `make test-resume` | Continue full scoring for the most recently cached checkpoint |
+
+Append `RUN=local-full-A-dge-tgat.<id>` to select a specific run. All three
+commands evaluate Standard, Frozen Recency and Online Recency using full
+history. Quick and full results go into separate subdirectories under
+`data/runs/tgbl-wiki/tgat/seed0/<run>/evaluations/`. Use full results for
+reporting within a single scoring protocol. Standalone scores are saved to
+`test-scores-joint.sqlite` after each batch.
+Ctrl+C stops the foreground job. Restarting rebuilds history and replays
+saved scores through the metrics. A changed checkpoint, dataset or scoring
+implementation invalidates reuse. Legacy logs alone cannot restore scores.
+The optional `make progress` viewer follows the training log, while these
+standalone commands display their own progress.
+
+### Checking TGAT score ties
+
+Run `make gpu-check` from a Mac terminal with MPS access after completing
+`make bench DEVICE=mps`. It replays the latest MPS benchmark checkpoint
+without training. On the bounded wiki history, destinations with no prior
+edges have identical inputs. The check requires their scores to match
+exactly within each query. It does not require identical CPU and GPU weights.
+
+New benchmarks, smoke runs and standalone evaluation use joint scoring.
+TGAT with recent neighbors embeds positive and negative destinations together
+and calls the link predictor once, preserving candidate order and the original
+rank formula. The ongoing local CPU study (`local-full`, `local-resume`,
+`local-mlflow`) pins `TGAT_SCORING=legacy` to match the earlier runs.
+Do not pool joint and legacy metrics. Old caches remain separate.
+Check `tgat_scoring` in metrics.json and `identity.validation_scoring` in
+new controlled training manifests.
+
+## Other supported workflows
+
+HPC/Slurm is the primary workflow. Modal scripts are retained as a legacy deployment path under `deploy/modal/`.
 
 ```bash
-# Full eval (Standard + Recency MRR)
-modal run modal/eval.py --model tgn
+# Environment
+bash hpc/setup.sh
 
-# Skip Standard MRR and pass it directly (training Test MRR = Standard MRR)
-modal run modal/eval.py --model graphmixer --skip-standard --standard-mrr 0.549
-modal run modal/eval.py --model tgat --skip-standard --standard-mrr 0.568
+# CPU tests
+.venv/bin/python -m unittest discover -s tests -v
 
-# Fetch results
-modal volume get dyngrapheval-data results/
+# Phase 1 smoke matrix
+make hpc-smoke
+
+# Locked 11-cell seed-0 pilot (only after smoke validation)
+make hpc-core-pilot
+
+# Example baseline job
+DATASET=tgbl-wiki SEED=0 sbatch hpc/slurm/train_tgn.sh
+
+# Example elapsed-time bin job
+DATASET=tgbl-wiki SEED=0 GRANULARITY=hour \
+  sbatch hpc/slurm/train_tgn_time_scale.sh
 ```
 
-Results are written to `results/{model}_{dataset}_{timestamp}.json`.
+Structured HPC attempts are stored as:
 
----
+```text
+runs/<dataset>/<variant>/seed<N>/<job-id>/
+├── manifest.json
+├── training_manifest.json
+├── checkpoint.pkl
+├── metrics.json
+├── metrics.per_event.jsonl
+├── run.log
+└── trainer/
+```
 
-## Open Issues
+See [`docs/RUN_LAYOUT.md`](docs/RUN_LAYOUT.md) for artifact rules.
 
-- [#3](https://github.com/importjose/DynGraphEval/issues/3) **Multi-dataset**: tgbl-review, tgbl-coin, tgbl-comment
-- [#4](https://github.com/importjose/DynGraphEval/issues/4) **Statistical validation**: 3 seeds, confirm inversion is stable
-- [#8](https://github.com/importjose/DynGraphEval/issues/8) **Ablation**: train all models with recent historical negatives vs random — does training signal transfer?
+## Repository map
 
----
+```text
+models/                 model wrappers and training variants
+evaluate/               evaluation and negative-candidate logic
+hpc/                    primary local/Slurm execution path
+deploy/modal/           legacy Modal deployment scripts
+src/TGB_TPNet/          vendored upstream trainer
+scripts/                analysis and migration utilities
+tests/                  CPU regression tests
+docs/                   protocol, audit, and paper plan
+evidence/results/       curated historical JSON plus validity registry
+archive/legacy-colab/   unsupported historical notebooks/configuration
+runs/, results/         generated artifacts; ignored by Git
+```
 
-## Dependencies
+## Historical evidence
+
+Curated legacy result JSON files are preserved under `evidence/results/`. Their validity is explicitly recorded in `evidence/results/registry.json`. Invalid artifacts are retained for auditability but excluded by the viewer by default.
 
 ```bash
-pip install torch==2.4.0 torch-geometric==2.6.1 py-tgb>=2.2 numpy pandas tqdm modal
+uv sync --extra viewer
+uv run streamlit run viewer.py
 ```
 
-Python 3.11+. Training requires a CUDA GPU.
+Do not infer that a time encoder caused an observed architectural difference from the historical tables alone. The current paper plan requires matched interventions, genuine paired seeds, complete eligibility accounting, and per-event evidence before causal claims.
+
+## Research documentation
+
+- [`docs/TIME_ENCODING_PAPER_PLAN.md`](docs/TIME_ENCODING_PAPER_PLAN.md) — ordered study and manuscript plan
+- [`docs/PHASE1_AUDIT.md`](docs/PHASE1_AUDIT.md) — consolidated independent audit
+- [`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md) — causal history and metric rules
+- [`docs/TIME_ENCODER_GUIDE.md`](docs/TIME_ENCODER_GUIDE.md) — implementation guide
+- [`docs/BIN_OCCUPANCY_FINDINGS.md`](docs/BIN_OCCUPANCY_FINDINGS.md) — exploratory bin analysis
+- [`docs/RUN_LAYOUT.md`](docs/RUN_LAYOUT.md) — run and artifact layout
+
+## Environment
+
+Python 3.11+ is required. Dependencies and optional groups are defined in `pyproject.toml`; `uv.lock` pins the resolved environment. GPU training requires a compatible CUDA PyTorch build, installed by `hpc/setup.sh` on the supported cluster path.
+
+### Overnight CPU test replay
+
+Run `make overnight-plan` to verify the four seed-2 hybrid checkpoints.
+Run `make overnight` in a Mac terminal and keep it open. Two CPU tests
+run at once and refill free slots. No training or validation runs.
+Test scoring matches the legacy CPU implementation. The checkpoints were
+selected by joint MPS validation. Original metrics and MLflow records stay
+unchanged. See `data/overnight-cpu/queue.log`, individual logs such as
+`A2.log`, and `A2/metrics.json` through `D2/metrics.json` in that folder.
+Rerun the same command after an interruption to reuse saved scores and
+skip verified jobs.
+
+### Analyze the completed 12-run study
+
+Run `make analysis` and open `reports/tgat-wiki/index.html`. Override
+`LOCAL_DATA` or `ANALYSIS_OUT` to point to another data or output folder.
+The analysis reads the CPU full results for seeds 0 and 1 and the legacy
+CPU replay under `overnight-cpu` for seed 2. It checks checkpoint and event
+hashes, pairing of training schedules, masks, validation subsets and test
+candidate lists. No model is trained or scored. Separate CSVs contain the
+input inventory, per-seed scores, paired differences, strict novelty counts
+and paired editor bootstrap intervals. The editor resampling conditions on
+the three fitted seeds. Explore means no strictly earlier editor–page pair.
+The primary task is Online Recency on eligible Explore events. The two
+primary effects are C minus A and (C minus D) minus (A minus B).
+
+The candidate-size sensitivity check in `make analysis` uses strict first-time
+Online Recency events. It keeps the original negatives for each query.
+`candidate_counts.csv` contains the exact-count cells, `candidate_weights.csv`
+gives the target mixes and `candidate_adjusted.csv` reports scores, paired
+effects and longest-minus-shortest differences. Equal weighting includes
+counts with at least 10 distinct editors in every band. This exploratory
+support rule is separate from the primary full-sample analysis. The fixed-mix
+editor bootstrap averages seeds before resampling editors across all bands.
+
+### Amazon Reviews feasibility audit
+
+From the repository root run `make review-audit`. The first run uses the
+installed TGB downloader to populate `data/datasets/tgbl_review/` (or the
+corresponding directory under `LOCAL_DATA`). Later runs use that cache.
+No training, GPU, MLflow or HPC is involved.
+
+Read `reports/tgbl-review/REPORT.md`. The same directory contains
+`summary.json`, `inactivity.csv` and `candidate_counts.csv`. The audit counts
+strict first-time user–product interactions, eligible shared-loss events,
+timestamp-grouped batches, online and frozen recency support, and counts
+with at least ten users per inactivity band. It assumes timestamps in
+seconds. Equal-time reviews by a user are all excluded from alternatives.
+Use training and validation support to decide whether time bands need
+revision. The event ratios are workload indicators, not runtime estimates.
+
+### Amazon Reviews preflight and smoke check
+
+After `make review-audit`, use `make review-preflight` to check the original
+TGB negatives against the real validation and test queries and write
+`reports/tgbl-review/PREFLIGHT.md`. The study measures 1–6, 7–29, 30–89
+and 90+ days since the last review. It treats all reviews at a timestamp
+as simultaneous. The original Wikipedia hour bands stay unchanged.
+
+The TGAT study separates user and product IDs by shifting every product by
+one plus the maximum TGB user ID. Official sampler queries undo this shift
+and restore it on every returned alternative. IDs never observed as positive
+products remain available with empty history. This is a custom graph
+representation. Preserve this distinction in any benchmark comparison.
+
+Run `make review-smoke CONDITION=A DEVICE=hybrid` from the Mac terminal.
+The default device is CPU. The command runs one condition for one epoch
+on a timestamp-complete prefix of 10,000 training events, followed by one
+validation day and one test day. Each validation scoring call handles up to
+16 queries, without changing the selected day. The trainer still builds
+full graph history. The evaluation prefix is for integration testing only.
+The terminal prints the log path. Tracking uses a private SQLite database
+under `data/benchmarks`. There is no HPC submission.
+
+### Amazon Reviews on Athene
+
+Run `make review-hpc` **on the login node** in a shared checkout of master.
+It checks group membership, GPU inventory and Slurm's test submission, sets up
+a missing environment, and prefetches tgbl-review v2 once. It submits 12
+independent jobs (A through D for each of seeds 0, 1 and 2). Slurm decides
+concurrency. Running it again submits a new grid. Leave the checkout unchanged
+until all jobs finish.
+
+Each job requests one A100, four CPUs, 64 GiB RAM and 18 hours on longq7-eng
+with the default Slurm account. Override with `REVIEW_ACCOUNT`, `REVIEW_PARTITION`,
+`REVIEW_GPU` or `REVIEW_TIME` on the make command line if needed. The wall time
+is a request, not a runtime estimate. Training uses CUDA, up to 50 epochs and
+patience 5. Validation samples one intact batch per 20. Testing uses the full
+728,919 events with separate user and product IDs and joint scoring.
+
+The shared root defaults to `/mnt/beegfs/home/delgadoj2020/dyngrapheval-data`.
+Set `HPC_DATA_DIR` on both machines to use another shared absolute path with
+enough quota for the dataset, checkpoints and per-event outputs.
+
+- `submissions/review-*/` contains submit.log, jobs.tsv and separate Slurm
+  stdout and stderr files. Check jobs.tsv before retrying a partial submission.
+- `runs/tgbl-review/<model>/seed<N>/<job-id>/` holds status, logs, checkpoint,
+  sampling schedule, manifests, metrics.json, metrics.per_event.jsonl and
+  a private MLflow database. Only COMPLETE indicates success. For abrupt
+  kills, check Slurm accounting with `sacct -j JOB_ID`.
+- Run `make review-mlflow` on the Mac with SSH access and the tracking server
+  running. It copies only compact review-exports packets and imports training
+  history, parameters and test metrics into dyngrapheval-review. Repeating
+  the sync skips previously imported runs. The default server is
+  `http://localhost:5050`. Compute jobs require no network connection to it.

@@ -1,7 +1,8 @@
 """
 DynGraphEval results viewer.
 
-Reads all JSONs from results/ and displays an interactive dashboard.
+Reads curated JSONs from evidence/results/ and displays an interactive dashboard.
+Invalid or unclassified artifacts are excluded by default using registry.json.
 
 Usage:
     streamlit run viewer.py
@@ -23,7 +24,8 @@ from plotly.subplots import make_subplots
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 
-RESULTS_DIR = os.path.join(os.path.dirname(__file__), "results")
+RESULTS_DIR = os.path.join(os.path.dirname(__file__), "evidence", "results")
+REGISTRY_FILE = "registry.json"
 
 K_VALS = [10, 20, 50, 100, 500, 999]
 K_KEYS = [f"k{k}" for k in K_VALS]
@@ -32,15 +34,18 @@ K_LABELS = [f"K={k}" for k in K_VALS]
 # Display order and colors per model.
 # EdgeBank is shown last as the memorization floor reference.
 MODEL_META = {
-    "graphmixer":    {"label": "GraphMixer",    "color": "#16a34a"},
-    "tgn":           {"label": "TGN",           "color": "#3b82f6"},
-    "tgn_fixed_enc": {"label": "TGN+FixedEnc",  "color": "#9333ea"},
-    "tgat":          {"label": "TGAT",          "color": "#ea580c"},
-    "tgat_fixed_enc":{"label": "TGAT+FixedEnc", "color": "#f59e0b"},
-    "tpnet":         {"label": "TPNet",         "color": "#7c3aed"},
-    "fl_tgn":        {"label": "FL-TGN",        "color": "#0891b2"},
-    "fedlink":       {"label": "FedLink",       "color": "#be185d"},
-    "edgebank":      {"label": "EdgeBank",      "color": "#6b7280"},
+    "graphmixer":            {"label": "GraphMixer",     "color": "#16a34a"},
+    "graphmixer_multiscale": {"label": "GraphMixer-MS",  "color": "#15803d"},
+    "tgn":           {"label": "TGN",            "color": "#3b82f6"},
+    "tgn_fixed_enc": {"label": "TGN+FixedEnc",   "color": "#9333ea"},
+    "tgn_no_enc":    {"label": "TGN+NoEnc",      "color": "#93c5fd"},
+    "tgat":          {"label": "TGAT",           "color": "#ea580c"},
+    "tgat_fixed_enc":{"label": "TGAT+FixedEnc",  "color": "#f59e0b"},
+    "tgat_no_enc":   {"label": "TGAT+NoEnc",     "color": "#fdba74"},
+    "tpnet":         {"label": "TPNet",          "color": "#7c3aed"},
+    "fl_tgn":        {"label": "FL-TGN",         "color": "#0891b2"},
+    "fedlink":       {"label": "FedLink",        "color": "#be185d"},
+    "edgebank":      {"label": "EdgeBank",       "color": "#6b7280"},
 }
 
 def model_label(m: str) -> str:
@@ -52,16 +57,25 @@ def model_color(m: str) -> str:
 
 # ── Data loading ──────────────────────────────────────────────────────────────
 
-def load_results(results_dir: str) -> list[dict]:
-    """
-    Load all JSON files from results_dir.
+def load_results(results_dir: str, include_invalid: bool = False) -> list[dict]:
+    """Load registered result evidence, excluding invalid/unclassified files by default."""
+    registry_path = os.path.join(results_dir, REGISTRY_FILE)
+    try:
+        with open(registry_path) as f:
+            registry = json.load(f).get("artifacts", {})
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"Result registry is required: {registry_path}") from exc
 
-    Handles both the old schema (standard_mrr + recency_mrr only) and the
-    full schema (+ recency_k_curve, recency_return, recency_explore).
-    Returns a list of dicts, one per file, with None-filled missing fields.
-    """
     records = []
     for path in sorted(glob.glob(os.path.join(results_dir, "*.json"))):
+        filename = os.path.basename(path)
+        if filename == REGISTRY_FILE:
+            continue
+        classification = registry.get(filename)
+        if classification is None:
+            continue
+        if not include_invalid and classification.get("validity_status") != "valid":
+            continue
         try:
             with open(path) as f:
                 raw = json.load(f)
@@ -70,6 +84,7 @@ def load_results(results_dir: str) -> list[dict]:
 
         # Normalise to full schema — old files lack k-curve and return/explore
         r = {
+            "validity_status":       classification.get("validity_status"),
             "file":                 os.path.basename(path),
             "model":                raw.get("model", "unknown"),
             "dataset":              raw.get("dataset", "unknown"),
@@ -239,7 +254,7 @@ with st.sidebar:
 
     run_mode = st.radio(
         "When multiple runs exist",
-        ["Best run (highest Recency MRR)", "Mean across runs", "All runs individually"],
+        ["All runs individually", "Mean across runs", "Best run (exploratory only)"],
         index=0,
     )
 
@@ -258,7 +273,7 @@ if df_ds.empty:
     st.stop()
 
 # Apply run aggregation
-if run_mode == "Best run (highest Recency MRR)":
+if run_mode == "Best run (exploratory only)":
     df_plot = best_run_per_model(df_ds)
 elif run_mode == "Mean across runs":
     df_plot = mean_run_per_model(df_ds)
@@ -273,7 +288,7 @@ ordered_models = ordered_models + remaining
 # ── Tabs ──────────────────────────────────────────────────────────────────────
 
 tab_overview, tab_ret_exp, tab_kcurve, tab_raw = st.tabs([
-    "Overview", "Return vs Explore", "K-curve", "Raw data"
+    "Overview", "Return vs Explore", "Capped-K", "Raw data"
 ])
 
 
@@ -315,13 +330,19 @@ with tab_overview:
         use_container_width=True,
     )
 
+    st.info(
+        "Exploratory aggregates only. Standard and Recency MRR currently use "
+        "different candidate and eligibility populations; cross-model differences "
+        "do not isolate time encoding or memory. See docs/PHASE1_AUDIT.md."
+    )
+
     st.divider()
 
     # ── Chart 1: Standard vs Recency inversion ────────────────────────────
     st.subheader("Standard MRR vs Recency MRR")
     st.caption(
-        "The model that wins Standard MRR loses Recency MRR. "
-        "EdgeBank (gray, hatched) is the memorization floor."
+        "Descriptive comparison of registered exploratory artifacts. "
+        "The metrics do not yet use a matched positive/candidate population."
     )
 
     std_vals     = [df_plot[df_plot["model"] == m]["standard_mrr"].iloc[0] if not df_plot[df_plot["model"] == m].empty else None for m in ordered_models]
@@ -550,10 +571,10 @@ with tab_ret_exp:
 
 with tab_kcurve:
 
-    st.subheader("Recency MRR K-curve")
+    st.subheader("Recency MRR capped-K curve")
     st.caption(
-        "Recency MRR at increasing negative pool depths, computed from a single inference pass. "
-        "A steep drop indicates the model's temporal memory degrades quickly."
+        "Each point uses up to K available candidates; sparse events remain in every point. "
+        "The curve therefore mixes temporal depth with candidate-set saturation."
     )
 
     col_all, col_ret, col_exp = st.columns(3)
@@ -588,13 +609,13 @@ with tab_kcurve:
         y_min = max(0.0, min(all_y) - 0.05) if all_y else 0.0
         y_max = min(1.0, max(all_y) + 0.05) if all_y else 1.0
 
-        fig_kc = line_fig(series, K_LABELS, "K-curve: Recency MRR vs negative pool depth", yrange=[y_min, y_max])
+        fig_kc = line_fig(series, K_LABELS, "Capped-K Recency MRR", yrange=[y_min, y_max])
         st.plotly_chart(fig_kc, use_container_width=True)
     else:
         st.info("Select at least one edge subset above.")
 
-    # K-curve table
-    st.subheader("K-curve values")
+    # Capped-K table
+    st.subheader("Capped-K values")
     kc_rows = []
     for m in ordered_models:
         sub = df_plot[df_plot["model"] == m]

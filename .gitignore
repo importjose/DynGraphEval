@@ -1,3 +1,6 @@
+# OS metadata
+.DS_Store
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -217,12 +220,33 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# DynGraphEval
-checkpoints/       # model weights — too large for git, keep on Modal Volume
-datasets/          # TGB datasets — downloaded at runtime
-neg_cache/         # generated negative samples — reproducible, not needed in git
-results/           # eval output JSONs — regenerate from checkpoints
+# DynGraphEval generated artifacts (tracked legacy files remain tracked)
+.source-provenance.json
+checkpoints/
+datasets/
+neg_cache/
+results/
+# Curated historical evidence is versioned and validity-classified.
+!evidence/
+!evidence/results/
+!evidence/results/*.json
+# Large, reproducible per-event audit rows stay local; summaries and reports are versioned.
+evidence/recency_explore_audit/**/event_annotations.jsonl
+runs/
+bin_occupancy/
+outputs/*.log
+outputs/*.out
+outputs/hpc-audit/
+
+# Generated documentation build products
+/docs/*.aux
+/docs/*.out
+/docs/*.toc
+/docs/preliminary_time_bin_results.pdf
 
 # MLflow
 mlflow.db
 mlruns/
+
+/data/
+/reports/

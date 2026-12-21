@@ -27,7 +27,8 @@ class ReviewSubmission(unittest.TestCase):
             "git": "echo revision",
             "scontrol": 'echo AllowGroups=${GROUP_CHECK:-ALL}',
             "sinfo": 'echo "${GPU_CHECK:-gpu:a100:4}"',
-            "sbatch": '''echo "$@" >> calls
+            "sbatch": '''[[ -z "$SBATCH_DEPENDENCY$SBATCH_WAIT" ]] || exit 2
+            echo "$@" >> calls
             if [[ $1 == --test-only ]]; then exit "${CHECK_EXIT:-0}"; fi
             count=$(wc -l < calls)
             if [[ $count -eq "${FAIL:-0}" ]]; then exit 1; fi
@@ -44,19 +45,42 @@ class ReviewSubmission(unittest.TestCase):
                                   REVIEW_ACCOUNT="test", **env))
 
     def test_grid(self):
-        result = self.submit()
+        result = self.submit(SBATCH_DEPENDENCY="afterany:10", SBATCH_WAIT="1")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = (self.root / "calls").read_text().splitlines()
         self.assertTrue(calls[0].startswith("--test-only"))
         self.assertEqual(len(calls), 13)
         for i, call in enumerate(calls[1:]):
             self.assertIn(f"review_job.sh {'ABCD'[i%4]} {i//4} ", call)
-            for option in ("--account=test", "--gres=gpu:a100:1", "--partition=longq7-eng"):
+            for option in ("--account=test", "--gres=gpu:a100:1", "--partition=longq7-eng",
+                           "--time=24:00:00", "--parsable"):
                 self.assertIn(option, call)
-            self.assertNotIn("dependency", call)
+            for option in ("dependency", "--hold", "--wait", "--array", "--test-only"):
+                self.assertNotIn(option, call)
         rows = next(self.root.rglob("jobs.tsv")).read_text().splitlines()
         self.assertEqual(len(rows), 13)
         self.assertIn("tgat_no_enc/seed2/113", rows[-1])
+
+    def test_production_job(self):
+        job = Path("hpc/slurm/review_job.sh").resolve()
+        (self.root / "hpc/slurm/_common.sh").write_text("""
+JOB_ID=$SLURM_JOB_ID
+PYTHON=true
+RUN_MANIFEST=""
+hpc_train() { echo "train $1 $TGAT_RECENT_INDEX ${TGAT_PROFILE:-off} $EPOCHS $TGAT_VALIDATION"; }
+hpc_eval() { echo "test $1 $TGAT_RECENT_INDEX"; }
+""")
+        for i, condition in enumerate("ABCD"):
+            model = "tgat_no_enc" if i % 2 else "tgat"
+            result = subprocess.run(
+                ["bash", str(job), condition, "2", str(self.root), "a100", "revision"],
+                env=dict(PATH=f"{self.root}:/usr/bin:/bin", SLURM_SUBMIT_DIR=str(self.root),
+                         SLURM_JOB_ID=str(900+i), SLURM_JOB_PARTITION="longq7-eng",
+                         TGAT_PROFILE="1", TGAT_RECENT_INDEX="0"),
+                text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"train {model} 1 off 50 stratified5", result.stdout)
+            self.assertIn(f"test {model} 1", result.stdout)
 
     def test_preflight(self):
         for env in (dict(GROUP_CHECK="denied"), dict(GPU_CHECK="gpu:v100:1"), dict(CHECK_EXIT="1")):

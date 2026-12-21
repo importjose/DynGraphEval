@@ -299,10 +299,11 @@ independent jobs (A through D for each of seeds 0, 1 and 2). Slurm decides
 concurrency. Running it again submits a new grid. Leave the checkout unchanged
 until all jobs finish.
 
-Each job requests one A100, four CPUs, 64 GiB RAM and 18 hours on longq7-eng
+Each job requests one A100, four CPUs, 64 GiB RAM and 24 hours on longq7-eng
 with the default Slurm account. Override with `REVIEW_ACCOUNT`, `REVIEW_PARTITION`,
 `REVIEW_GPU` or `REVIEW_TIME` on the make command line if needed. The wall time
-is a request, not a runtime estimate. Training uses CUDA, up to 50 epochs and
+limits each job's runtime. The job enables the compiled recent neighbor index
+for training, validation and testing. Training uses CUDA, up to 50 epochs and
 patience 5. Validation samples one intact batch per 20. Testing uses the full
 728,919 events with separate user and product IDs and joint scoring.
 

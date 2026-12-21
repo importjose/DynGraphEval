@@ -28,8 +28,10 @@ mkdir -p "$DATA_DIR"/{submissions,review-exports,runs}
 batch=$(mktemp -d "$DATA_DIR/submissions/review-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
 echo "Submission directory: $batch"
 exec > >(tee -a "$batch/submit.log") 2>&1
+# Keep unrelated submission defaults from holding or serializing the grid.
+unset SBATCH_DEPENDENCY SBATCH_HOLD SBATCH_WAIT SBATCH_ARRAY_INX
 args=(--partition="$partition" --gres="gpu:$gpu:1" --nodes=1 --ntasks=1
-      --cpus-per-task=4 --mem=64G --time="${REVIEW_TIME:-18:00:00}"
+      --cpus-per-task=4 --mem=64G --time="${REVIEW_TIME:-24:00:00}"
       --output="$batch/%x-%j.out" --error="$batch/%x-%j.err" --no-requeue)
 if [[ $partition == longq7-eng ]]; then args+=(--exclude=nodegpu039); fi
 if [[ -n $account ]]; then args+=(--account="$account"); fi
@@ -37,7 +39,7 @@ script=hpc/slurm/review_job.sh
 echo "Revision $revision, options ${args[*]}"
 sbatch --test-only "${args[@]}" --job-name=review-A0 "$script" A 0 "$DATA_DIR" "$gpu" "$revision"
 if [[ ! -x .venv/bin/python ]]; then bash hpc/setup.sh; fi
-.venv/bin/python -c 'import torch,mlflow,tgb; assert torch.version.cuda, "Run bash hpc/setup.sh to install CUDA PyTorch"'
+.venv/bin/python -c 'import torch,mlflow,tgb,numba; assert torch.version.cuda, "Run bash hpc/setup.sh to install CUDA PyTorch"'
 bash hpc/prefetch.sh tgbl-review
 for file in edgelist_v2.csv val_ns_v2.pkl test_ns_v2.pkl; do
     path="$DATA_DIR/datasets/tgbl_review/tgbl-review_$file"
@@ -61,3 +63,4 @@ for seed in 0 1 2; do
             "$batch/$name-$job.err" "$DATA_DIR/runs/tgbl-review/$model/seed$seed/$job" | tee -a "$batch/jobs.tsv"
     done
 done
+echo "Slurm accepted all 12 independent jobs. Receipt: $batch/jobs.tsv"

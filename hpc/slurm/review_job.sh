@@ -12,6 +12,8 @@ case $1 in
     A|B) export TGAT_NEGATIVE_POLICY=nonhistorical ;;
     C|D) export TGAT_NEGATIVE_POLICY=historical ;;
 esac
+export TGAT_RECENT_INDEX=1
+unset TGAT_PROFILE
 export EPOCHS=50 PATIENCE=5 TGAT_VALIDATION=stratified5 TGAT_SCORING=joint
 export TGAT_DEVICE=cuda TGAT_VALIDATION_DEVICE=cuda PYTHONUNBUFFERED=1 DGE_REVIEW_HPC=1
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}" OPENBLAS_NUM_THREADS=1
@@ -42,6 +44,7 @@ trap 'exit 143' TERM
 trap 'exit 130' INT
 echo "$phase" > "$run/status"
 [[ $(git rev-parse HEAD) == "$5" ]] || { echo "Checkout changed since submission" >&2; exit 1; }
+echo "Compiled recent neighbor index: $TGAT_RECENT_INDEX (training, validation and testing)"
 echo "Job $JOB_ID, host $(hostname), partition $SLURM_JOB_PARTITION, account ${SLURM_JOB_ACCOUNT:-default}, commit $5"
 "$PYTHON" - "$4" <<'PY'
 import sys, torch

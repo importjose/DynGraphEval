@@ -14,11 +14,15 @@ Run on Athene:
 """
 
 import argparse
+import sys
 import json
 from array import array
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 
@@ -149,8 +153,9 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--num-neighbors", type=int, default=20)
     args = parser.parse_args()
+    from src.TGB_TPNet.utils.tgb_paths import tgb_root
     from tgb.linkproppred.dataset_pyg import PyGLinkPropPredDataset
-    dataset = PyGLinkPropPredDataset(name=args.dataset, root=args.datasets_dir)
+    dataset = PyGLinkPropPredDataset(name=args.dataset, root=tgb_root(args.datasets_dir))
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     result = analyze(dataset, args.num_neighbors)

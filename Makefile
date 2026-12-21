@@ -1,3 +1,94 @@
+.DEFAULT_GOAL := help
+PYTHON := .venv/bin/python
+LOCAL_DATA ?= $(CURDIR)/data
+DEVICE ?= cpu
+# Local iterations use a fixed subset. The study retains full validation by default.
+LOCAL_VALIDATION ?= stratified5
+MLFLOW_SERVER ?= http://localhost:5050
+STUDY_VALIDATION ?= full
+
+.PHONY: help setup test data check doctor local-smoke hpc-study-plan hpc-study-full
+help:
+	@printf '%s\n' \
+	  'make setup        Sync Python 3.11 and training packages with uv' \
+	  'make progress     Watch the latest full local job on one line (Ctrl+C exits viewer)' \
+	  'make status       Print one progress snapshot' \
+	  'make doctor       Show Python, torch, CUDA, MPS and dataset paths' \
+	  'make test         Run the local regression suite' \
+	  'make data         Fetch tgbl-wiki if missing and check both full masks' \
+	  'make check        Run tests and data checks without training' \
+	  'make mlflow-check Check the tracking API without starting a job' \
+	  'make local-mlflow CONDITION=B SEED=0   Train and evaluate (DEVICE=cpu, mps or hybrid)' \
+	  'make local-full   Run A with 5% validation (DEVICE=cpu, mps or hybrid) (LOCAL_VALIDATION=full for all)' \
+	  'make local-resume RUN=local-full-A-...   Recover a saved CPU job in a new directory' \
+	  'make test-quick   Exploratory 5% evaluation of the latest trained A checkpoint' \
+	  'make test-full    Score the full test set, reusing saved scores' \
+	  'make test-resume  Continue full scoring from saved scores' \
+	  'make review-hpc    Submit 12 independent Reviews jobs from Athene' \
+	  'make review-mlflow Import completed Reviews runs from the Mac' \
+	  'make review-preflight  Check ID mapping, official negatives and day bands' \
+	  'make review-smoke CONDITION=A DEVICE=hybrid  Run one bounded Reviews job' \
+	  'make review-audit Download and audit Amazon Reviews without training' \
+	  'make analysis     Rebuild the 12-run report, CSVs and figures' \
+	  'make overnight    Test saved seed 2 models on CPU, two at a time' \
+	  'make compare-training   Compare three CPU and MPS epochs with CPU test scoring' \
+	  'make gpu-check    Verify TGAT ties on MPS without retraining' \
+	  'make bench DEVICE=mps  Benchmark TGAT on cpu or mps (default cpu)' \
+	  'make local-smoke  Train four short local runs (DEVICE=cpu, mps or hybrid)' \
+	  'make hpc-study-plan       Print the 12-run matrix locally' \
+	  'make hpc-push / hpc-setup / hpc-prefetch / hpc-test   Prepare Athene' \
+	  'make hpc-tgat-study-smoke Submit four bounded GPU jobs' \
+	  'make hpc-study-full SMOKE_IDS="A B C D"   Verify smoke job IDs and submit 12 jobs'
+
+setup:
+	uv sync --locked --python 3.11 --extra train
+
+$(PYTHON):
+	$(MAKE) setup
+
+doctor: | $(PYTHON)
+	@$(PYTHON) -c 'import sys, torch; print(sys.executable, sys.version); print("torch", torch.__version__, "CUDA", torch.cuda.is_available(), "MPS", torch.backends.mps.is_available())'
+	@echo "Datasets: $(LOCAL_DATA)/datasets"
+
+test: | $(PYTHON)
+	$(PYTHON) -m unittest discover -s tests -v
+
+data: | $(PYTHON)
+	mkdir -p "$(LOCAL_DATA)/datasets"
+	$(PYTHON) scripts/check_tgat_study.py --datasets-dir "$(LOCAL_DATA)/datasets"
+
+check: test data
+
+.PHONY: mlflow-check local-mlflow
+mlflow-check: | $(PYTHON)
+	@MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/study_tracking.py check
+
+local-mlflow: mlflow-check
+	@DATA_DIR="$(LOCAL_DATA)" TGAT_VALIDATION="$(LOCAL_VALIDATION)" MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" \
+	  $(PYTHON) scripts/local_job.py local-mlflow --device "$(DEVICE)" --condition "$(CONDITION)" --seed "$(SEED)"
+
+.PHONY: local-full local-resume test-quick test-full test-resume
+local-full local-resume test-quick test-full test-resume: | $(PYTHON)
+	@DATA_DIR="$(LOCAL_DATA)" TGAT_VALIDATION="$(LOCAL_VALIDATION)" $(PYTHON) scripts/local_job.py $@ --device "$(DEVICE)" --run "$(RUN)"
+
+.PHONY: bench gpu-check
+gpu-check: | $(PYTHON)
+	@TGAT_SCORING=joint TGAT_DEVICE=mps $(PYTHON) -m scripts.check_tgat_ties --data "$(LOCAL_DATA)"
+
+bench: | $(PYTHON)
+	@DATA_DIR="$(abspath $(LOCAL_DATA))" bash scripts/local_benchmark.sh "$(DEVICE)"
+
+local-smoke: check
+	DATA_DIR="$(LOCAL_DATA)" TGAT_DEVICE="$(DEVICE)" bash scripts/local_tgat_smoke.sh
+
+hpc-study-plan:
+	@TGAT_VALIDATION="$(STUDY_VALIDATION)" bash hpc/slurm/submit_tgat_study.sh --plan
+
+hpc-study-full:
+	@case "$(STUDY_VALIDATION)" in full|stratified5) ;; *) echo "Use full or stratified5"; exit 2 ;; esac
+	@printf '%s\n' "$(SMOKE_IDS)" | grep -Eq '^[0-9]+ [0-9]+ [0-9]+ [0-9]+$$' || { echo "Provide four numeric SMOKE_IDS in A B C D order"; exit 2; }
+	ssh $(HPC_SSH_OPTS) $(HPC_HOST) 'cd $(HPC_DIR) && DATA_DIR=$(HPC_DATA_DIR) TGAT_VALIDATION=$(STUDY_VALIDATION) bash hpc/slurm/submit_tgat_study.sh --submit $(SMOKE_IDS)'
+
 MLFLOW_DB := sqlite:///$(CURDIR)/mlflow.db
 
 mlflow:
@@ -59,6 +150,11 @@ hpc-train:
 	    $(if $(SEED),SEED=$(SEED),) \
 	    $(if $(GRANULARITY),GRANULARITY=$(GRANULARITY),) \
 	    sbatch hpc/slurm/train_$(MODEL).sh"
+
+# Run CPU and full-data checks before submitting the four TGAT smoke jobs.
+.PHONY: hpc-tgat-study-smoke
+hpc-tgat-study-smoke:
+	ssh $(HPC_SSH_OPTS) $(HPC_HOST) 'cd $(HPC_DIR) && DATA_DIR=$(HPC_DATA_DIR) bash hpc/slurm/submit_tgat_study_smoke.sh'
 
 # Submit one-epoch Phase 1 smoke jobs in one authenticated SSH session.
 hpc-smoke:
@@ -154,3 +250,54 @@ hpc-fetch-checkpoint:
 	mkdir -p runs/$(DATASET)/$(MODEL)/seed$(SEED)/$(RUN_ID)
 	rsync -avz -e "ssh $(HPC_SSH_OPTS)" $(HPC_HOST):$(HPC_DATA_DIR)/runs/$(DATASET)/$(MODEL)/seed$(SEED)/$(RUN_ID)/checkpoint.pkl \
 	    runs/$(DATASET)/$(MODEL)/seed$(SEED)/$(RUN_ID)/checkpoint.pkl
+
+.PHONY: progress status
+progress status:
+	@$(PYTHON) scripts/progress.py --runs "$(LOCAL_DATA)/runs" $(if $(LOG),--log "$(LOG)") $(if $(filter status,$@),--once)
+
+# Retry only the reporting step of an existing tracked job.
+.PHONY: sync-results
+sync-results: mlflow-check
+	@set -e; set -- "$(LOCAL_DATA)"/runs/tgbl-wiki/*/seed"$(SEED)"/local-full-"$(CONDITION)"-*; \
+	  if [ "$$#" != 1 ] || [ ! -f "$$1/mlflow_run_id" ]; then echo "Expected one tracked run for CONDITION and SEED"; exit 1; fi; \
+	  MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/study_tracking.py results "$$1" "$(LOCAL_DATA)/datasets"
+
+.PHONY: compare-training
+compare-training: | $(PYTHON)
+	@DATA_DIR="$(abspath $(LOCAL_DATA))" bash scripts/compare_training.sh
+
+.PHONY: overnight overnight-plan
+overnight: | $(PYTHON)
+	@caffeinate -i $(PYTHON) scripts/overnight.py --data "$(LOCAL_DATA)"
+
+overnight-plan: | $(PYTHON)
+	@$(PYTHON) scripts/overnight.py --data "$(LOCAL_DATA)" --plan
+
+ANALYSIS_OUT ?= reports/tgat-wiki
+.PHONY: analysis
+analysis: | $(PYTHON)
+	@mkdir -p "$(ANALYSIS_OUT)"
+	@MPLCONFIGDIR="$(abspath $(LOCAL_DATA))/mpl-cache" MPLBACKEND=Agg $(PYTHON) -m scripts.study_analysis --data "$(LOCAL_DATA)" --out "$(ANALYSIS_OUT)"
+
+.PHONY: review-audit
+review-audit: | $(PYTHON)
+	@$(PYTHON) -u -m scripts.review_audit --datasets-dir "$(LOCAL_DATA)/datasets" --out reports/tgbl-review
+
+.PHONY: review-preflight
+review-preflight: | $(PYTHON)
+	@$(PYTHON) -u -m scripts.review_preflight --datasets-dir "$(LOCAL_DATA)/datasets" --out reports/tgbl-review
+
+.PHONY: review-smoke
+review-smoke: | $(PYTHON)
+	@DATA_DIR="$(abspath $(LOCAL_DATA))" bash scripts/review_smoke.sh "$(or $(CONDITION),A)" "$(DEVICE)"
+
+# Run on the Athene login node, from a checkout on shared storage.
+.PHONY: review-hpc review-mlflow
+review-hpc:
+	@DATA_DIR="$(HPC_DATA_DIR)" bash hpc/slurm/submit_review.sh
+
+# Run on the machine that can reach both Athene and the MLflow server.
+review-mlflow: mlflow-check
+	@mkdir -p "$(LOCAL_DATA)/review-exports"
+	rsync -az -e "ssh $(HPC_SSH_OPTS)" "$(HPC_HOST):$(HPC_DATA_DIR)/review-exports/" "$(LOCAL_DATA)/review-exports/"
+	@MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/review_tracking.py sync "$(LOCAL_DATA)/review-exports"

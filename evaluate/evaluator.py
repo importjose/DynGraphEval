@@ -273,11 +273,15 @@ class Evaluator:
         seed: int = 42,
         first_dst_id: int = None,
         last_dst_id: int = None,
+        query_indices=None,
     ):
         self.dataset       = dataset
         self.train_data    = train_data
         self.val_data      = val_data
         self.test_data     = test_data
+        # Candidate generation and model history always see the full stream.
+        self.query_indices = query_indices
+        self.queries = test_data if query_indices is None else test_data[torch.as_tensor(query_indices)]
         self.dataset_name  = dataset_name
         self.neg_cache_dir = neg_cache_dir
         self.num_neg       = num_neg
@@ -315,7 +319,7 @@ class Evaluator:
 
         print("  warming up memory bank (train + val replay)...")
         model.warmup(self.train_data, self.val_data)
-        mrr = model.evaluate(self.test_data, tracker, "test", collector)
+        mrr = model.evaluate(self.queries, tracker, "test", collector)
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
@@ -336,7 +340,7 @@ class Evaluator:
                 json.dumps(candidate_ids, separators=(",", ":")).encode()
             ).hexdigest()
             event = {
-                "event_index": event_index,
+                "event_index": (event_index if self.query_indices is None else int(self.query_indices[event_index])),
                 "src": edge[0],
                 "dst": edge[1],
                 "timestamp": edge[2],
@@ -425,7 +429,7 @@ class Evaluator:
         print(f"\n{'='*60}")
         print(f"Evaluating: {model_name} on {self.dataset_name}")
         print(f"{'='*60}")
-        print(f"  test edges        : {len(self.test_data.src):,}")
+        print(f"  test edges        : {len(self.queries.src):,}")
         print(f"  recency neg/edge  : last-{self.num_neg} unique visits (most-recent-first)")
         print(f"  capped-K values   : {K_VALUES}")
 
@@ -443,7 +447,7 @@ class Evaluator:
         if skip_standard:
             print(f"\n[1/2] Standard MRR: skipped (using training Test MRR = {standard_mrr})")
         else:
-            print("\n[1/2] Standard MRR (TGB hist_rnd negatives, 999/edge)...")
+            print("\n[1/2] Standard MRR (TGB supplied negatives)...")
             self.dataset.load_test_ns()
 
             # Wrap both the neg sampler and TGB evaluator so we can capture per-edge
@@ -459,7 +463,7 @@ class Evaluator:
 
             t1 = time.time()
             standard_mrr = model.evaluate(
-                self.test_data, std_tracker, "test", std_collector
+                self.queries, std_tracker, "test", std_collector
             )
             print(f"  Standard MRR = {standard_mrr:.4f}  ({time.time()-t1:.0f}s)")
             if torch.cuda.is_available():
@@ -476,7 +480,7 @@ class Evaluator:
 
         # Standard MRR Return/Explore and matched-eligibility comparisons.
         if std_collector is not None:
-            if len(std_collector.records) != len(self.test_data.src):
+            if len(std_collector.records) != len(self.queries.src):
                 raise RuntimeError("Standard MRR did not score the complete test stream")
             matched_standard = {}
             for policy_name, protocol in (("frozen", frozen_recency),

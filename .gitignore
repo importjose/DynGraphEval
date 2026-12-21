@@ -247,3 +247,6 @@ outputs/hpc-audit/
 # MLflow
 mlflow.db
 mlruns/
+
+/data/
+/reports/

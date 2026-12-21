@@ -5,6 +5,7 @@
 #     to free fragmented GPU memory between validation batches.
 #   - tqdm description includes running mean MRR so progress is visible.
 
+import os
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -12,6 +13,7 @@ from tqdm import tqdm
 import numpy as np
 import logging
 from utils.utils import NeighborSampler
+from utils.tgat_scoring import joint_embeddings, scoring_mode
 from utils.DataLoader import Data
 from tgb.linkproppred.negative_sampler import NegativeEdgeSampler
 from tgb.linkproppred.evaluate import Evaluator
@@ -23,16 +25,29 @@ def evaluate_model_link_prediction(dataset_name: str, model_name: str, model: nn
                                    evaluate_idx_data_loader: DataLoader,
                                    evaluate_neg_edge_sampler: NegativeEdgeSampler, evaluate_data: Data,
                                    evaluator: Evaluator, loss_func: nn.Module, num_neighbors: int = 20,
-                                   time_gap: int = 2000, logger: logging.Logger = None):
+                                   time_gap: int = 2000, logger: logging.Logger = None,
+                                   reuse_tgat_source: bool = False):
+    if model_name == "TGAT" and dtype == "val" and os.environ.get("TGAT_VALIDATION_DEVICE") == "mps":
+        from utils.tgat_device import validation_copy
+        if model[0].node_raw_features.device.type == "cpu":
+            model = validation_copy(model, "mps")
+        print(f"Validation device: {next(model.parameters()).device}", flush=True)
     if model_name in ['DyRep', 'TGAT', 'TGN', 'TPNet', 'CAWN', 'TCL', 'GraphMixer', 'DyGFormer', 'PINT']:
         model[0].set_neighbor_sampler(neighbor_sampler)
     if model_name == 'NAT':
         model[0].reset_random_state()
 
+    joint = (model_name == "TGAT" and neighbor_sampler.sample_neighbor_strategy == "recent"
+             and scoring_mode() == "joint")
     model.eval()
 
     with torch.no_grad():
         evaluate_losses, evaluate_metrics = [], []
+        if dataset_name == "tgbl-review" and model_name == "TGAT":
+            # Select complete days first. Stateless TGAT can score each day in
+            # pieces without changing timestamps, optimizer updates or history.
+            from utils.review_roles import validation_chunks
+            evaluate_idx_data_loader = validation_chunks(evaluate_idx_data_loader)
         evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120)
 
         for batch_idx, evaluate_data_indices in enumerate(evaluate_idx_data_loader_tqdm):
@@ -65,15 +80,28 @@ def evaluate_model_link_prediction(dataset_name: str, model_name: str, model: nn
             batch_neg_src_node_ids = np.repeat(batch_src_node_ids, repeats=num_negative_samples_per_node)
             batch_neg_node_interact_times = np.repeat(batch_node_interact_times, repeats=num_negative_samples_per_node)
 
-            if model_name in ['TGAT', 'CAWN', 'TCL']:
+            if joint:
+                sources, destinations = joint_embeddings(
+                    model[0], batch_src_node_ids, batch_dst_node_ids, batch_node_interact_times,
+                    batch_neg_dst_node_ids, num_neighbors, reuse_tgat_source and dtype == "val")
+            elif model_name in ['TGAT', 'CAWN', 'TCL']:
                 batch_src_node_embeddings, batch_dst_node_embeddings = \
                     model[0].compute_src_dst_node_temporal_embeddings(
                         src_node_ids=batch_src_node_ids, dst_node_ids=batch_dst_node_ids,
                         node_interact_times=batch_node_interact_times, num_neighbors=num_neighbors)
-                batch_neg_src_node_embeddings, batch_neg_dst_node_embeddings = \
-                    model[0].compute_src_dst_node_temporal_embeddings(
-                        src_node_ids=batch_neg_src_node_ids, dst_node_ids=batch_neg_dst_node_ids,
-                        node_interact_times=batch_neg_node_interact_times, num_neighbors=num_neighbors)
+                if (reuse_tgat_source and model_name == "TGAT" and dtype == "val"
+                        and neighbor_sampler.sample_neighbor_strategy == "recent"):
+                    # Source history is identical across all negatives of a query.
+                    batch_neg_src_node_embeddings = batch_src_node_embeddings.repeat_interleave(
+                        num_negative_samples_per_node, dim=0)
+                    batch_neg_dst_node_embeddings = model[0].compute_node_temporal_embeddings(
+                        node_ids=batch_neg_dst_node_ids, node_interact_times=batch_neg_node_interact_times,
+                        current_layer_num=model[0].num_layers, num_neighbors=num_neighbors)
+                else:
+                    batch_neg_src_node_embeddings, batch_neg_dst_node_embeddings = \
+                        model[0].compute_src_dst_node_temporal_embeddings(
+                            src_node_ids=batch_neg_src_node_ids, dst_node_ids=batch_neg_dst_node_ids,
+                            node_interact_times=batch_neg_node_interact_times, num_neighbors=num_neighbors)
 
             elif model_name in ['JODIE', 'DyRep', 'TGN', 'PINT']:
                 batch_neg_src_node_embeddings, batch_neg_dst_node_embeddings = \
@@ -121,7 +149,15 @@ def evaluate_model_link_prediction(dataset_name: str, model_name: str, model: nn
             else:
                 raise ValueError(f"Wrong value for model_name {model_name}!")
 
-            if model_name == 'NAT':
+            if joint:
+                scores = model[1](
+                    src_node_ids=np.concatenate((batch_src_node_ids, batch_neg_src_node_ids)),
+                    dst_node_ids=np.concatenate((batch_dst_node_ids, batch_neg_dst_node_ids)),
+                    src_node_embeddings=sources, dst_node_embeddings=destinations).squeeze(dim=-1)
+                positive_probabilities = scores[:len(batch_src_node_ids)]
+                negative_probabilities = scores[len(batch_src_node_ids):]
+                del sources, destinations, scores
+            elif model_name == 'NAT':
                 positive_probabilities = model[1](edge_embeddings=positive_edge_embeddings).squeeze(dim=-1)
                 negative_probabilities = model[1](edge_embeddings=negative_edge_embeddings).squeeze(dim=-1)
                 del positive_edge_embeddings, negative_edge_embeddings

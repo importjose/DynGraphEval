@@ -80,7 +80,6 @@ _cleanup_job_repo() {
 # ── helpers ───────────────────────────────────────────────────────────────────
 hpc_train() {
     local MODEL="$1"; shift          # e.g. "tgn"
-    local EXTRA_ARGS=("$@")          # any extra args forwarded to train.py
 
     # ── Named log file ────────────────────────────────────────────────────────
     # #SBATCH --output writes to outputs/%x_%j.out (model name + job ID).
@@ -92,8 +91,23 @@ hpc_train() {
     RUN_METRICS="$RUN_DIR/metrics.json"
     RUN_MANIFEST="$RUN_DIR/manifest.json"
     mkdir -p "$RUN_DIR"
+    if [[ -n "${TGAT_NEGATIVE_POLICY:-}" ]]; then
+        case "$MODEL:$TGAT_NEGATIVE_POLICY" in
+            tgat:historical|tgat:nonhistorical|tgat_no_enc:historical|tgat_no_enc:nonhistorical) ;;
+            *) echo "Unsupported TGAT intervention" >&2; return 2 ;;
+        esac
+        export TGAT_SCHEDULE_PATH="$RUN_DIR/sampling.json"
+    fi
     local LOG_FILE="$RUN_DIR/run.log"
-    exec > >(tee -a "$LOG_FILE") 2>&1
+    if [[ "$JOB_ID" == local-* ]]; then
+        touch "$LOG_FILE"
+        echo "[local] $LOG_FILE"
+        exec >>"$LOG_FILE" 2>&1
+    elif [[ ${DGE_REVIEW_HPC:-} == 1 ]]; then
+        exec > >(tee -a "$LOG_FILE") 2> >(tee -a "$RUN_DIR/error.log" >&2)
+    else
+        exec > >(tee -a "$LOG_FILE") 2>&1
+    fi
     echo "[log] $LOG_FILE"
 
     "$PYTHON" "$REPO_DIR/scripts/provenance.py" init \
@@ -122,7 +136,7 @@ hpc_train() {
         --repo_dir        "$JOB_REPO_DIR" \
         --datasets_cache  "$DATASETS_DIR" \
         --checkpoints_dir "$RUN_DIR/checkpoints" \
-        "${EXTRA_ARGS[@]}"
+        "$@"
 
     local TRAINER_CHECKPOINT="$RUN_DIR/checkpoints/$DATASET/run${SEED}.pkl"
     if [[ ! -f "$TRAINER_CHECKPOINT" ]]; then
@@ -147,6 +161,9 @@ hpc_eval() {
 
     : "${RUN_CHECKPOINT:?hpc_train must run before hpc_eval}"
     local EVAL_EXTRA_ARGS=()
+    if [[ ( "$JOB_ID" == local-full-*-* || "$JOB_ID" == local-mps-*-* || "$JOB_ID" == local-hybrid-*-* ) && -n "${TGAT_TEST_CACHE:-}" ]]; then
+        EVAL_EXTRA_ARGS+=(--score-cache "$TGAT_TEST_CACHE")
+    fi
     if [[ -n "${MAX_TEST_EVENTS:-}" ]]; then
         EVAL_EXTRA_ARGS+=(--max_test_events "$MAX_TEST_EVENTS")
     fi
@@ -165,7 +182,7 @@ hpc_eval() {
         --datasets_dir     "$DATASETS_DIR" \
         --results_dir      "$RESULTS_DIR" \
         --neg_cache_dir    "$NEG_CACHE_DIR" \
-        "${EVAL_EXTRA_ARGS[@]}"
+        ${EVAL_EXTRA_ARGS[@]+"${EVAL_EXTRA_ARGS[@]}"}
 
     _cleanup_job_repo
 }

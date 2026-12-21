@@ -5,6 +5,7 @@ import numpy as np
 import random
 import pandas as pd
 from tgb.linkproppred.dataset import LinkPropPredDataset
+from .tgb_paths import tgb_root
 
 
 class CustomizedDataset(Dataset):
@@ -145,7 +146,7 @@ data_num_edges_map = {
 }
 
 
-def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
+def get_link_prediction_data(dataset_name: str, logger: logging.Logger, review_roles=False):
     """
     generate data for link prediction task (inductive & transductive settings)
     :param dataset_name: str, dataset name
@@ -155,7 +156,7 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     """
 
     dataset = LinkPropPredDataset(
-        name=dataset_name, root="datasets", preprocess=True)
+        name=dataset_name, root=tgb_root("datasets"), preprocess=True)
     data = dataset.full_data
 
     src_node_ids = data['sources'].astype(np.longlong)
@@ -173,9 +174,21 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     num_edges = edge_raw_features.shape[0]
     assert num_edges == data_num_edges_map[dataset_name], 'Number of edges are not matched!'
 
+    separate = dataset_name == "tgbl-review" and review_roles
+    if separate:
+        from .review_roles import ReviewNegatives, product_offset
+        offset = product_offset(src_node_ids)
+        max_product = int(dst_node_ids.max())
+        dst_node_ids += offset
+        logger.info("Review product offset %d", offset)
+
     # union to get node set
     num_nodes = len(set(src_node_ids) | set(dst_node_ids))
     assert num_nodes == data_num_nodes_map[dataset_name], f'Number of nodes are not matched! {num_nodes} vs {data_num_nodes_map[dataset_name]}'
+
+    if separate:
+        # Gaps in the product namespace are legal official negatives.
+        num_nodes = offset + max_product + 1
 
     assert src_node_ids.min() == 0 or dst_node_ids.min(
     ) == 0, "Node index should start from 0!"
@@ -192,7 +205,10 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger):
     test_mask = dataset.test_mask
     eval_neg_edge_sampler = dataset.negative_sampler
     dataset.load_val_ns()
-    dataset.load_test_ns()
+    if separate:
+        eval_neg_edge_sampler = ReviewNegatives(eval_neg_edge_sampler, offset, max_product)
+    else:
+        dataset.load_test_ns()
     eval_metric_name = dataset.eval_metric
 
     # note that in our data preprocess pipeline, we add an extra node and edge with index 0 as the padded node/edge for convenience of model computation,

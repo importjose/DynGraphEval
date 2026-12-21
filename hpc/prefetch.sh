@@ -28,10 +28,12 @@ DATASETS=("${@:-tgbl-wiki}")
 
 for DS in "${DATASETS[@]}"; do
     echo "[prefetch] Downloading $DS → $DATASETS_DIR ..."
-    "$PYTHON" - <<EOF
+    "$PYTHON" - "$DS" "$DATASETS_DIR" <<'EOF'
+import sys
+from src.TGB_TPNet.utils.tgb_paths import tgb_root
 from tgb.linkproppred.dataset import LinkPropPredDataset
-ds = LinkPropPredDataset(name="$DS", root="$DATASETS_DIR", preprocess=True)
-print(f"  {ds.name}: {len(ds.get_TemporalData())} edges")
+ds = LinkPropPredDataset(name=sys.argv[1], root=tgb_root(sys.argv[2]), preprocess=True)
+print(f"  {ds.name}: {len(ds.full_data['sources'])} edges")
 EOF
     echo "[prefetch] $DS done."
 done

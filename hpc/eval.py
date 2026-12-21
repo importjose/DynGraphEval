@@ -13,6 +13,7 @@ Run from the DynGraphEval repo root.
 """
 
 import argparse
+from pathlib import Path
 import json
 import os
 import sys
@@ -77,6 +78,9 @@ def parse_args():
                    help="Smoke-test only: use the first N training events for warmup/history")
     p.add_argument("--max_val_events", type=int, default=None,
                    help="Smoke-test only: use the first N validation events for warmup/history")
+    p.add_argument("--score-cache", type=Path, help="Durable TGAT score database")
+    p.add_argument("--quick-test", action="store_true", help="Exploratory 5% TGAT query sample")
+    p.add_argument("--standalone", action="store_true", help="Leave training manifest unchanged")
     return p.parse_args()
 
 
@@ -105,7 +109,11 @@ def main():
             sys.exit(1)
 
     import torch
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if args.model in ("tgat", "tgat_no_enc") and os.environ.get("TGAT_DEVICE"):
+        from src.TGB_TPNet.utils.tgat_device import tgat_device
+        device = torch.device(tgat_device(torch))
+    else:
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     _log(f"Device: {device}")
 
     # Apply the same transformation during memory warmup and link scoring.
@@ -158,9 +166,16 @@ def main():
 
     # ── Load dataset ───────────────────────────────────────────────────────────
     _log(f"Loading dataset {args.dataset}...")
+    from src.TGB_TPNet.utils.tgb_paths import tgb_root
     from tgb.linkproppred.dataset_pyg import PyGLinkPropPredDataset
-    dataset_obj = PyGLinkPropPredDataset(name=args.dataset, root=datasets_dir)
+    dataset_obj = PyGLinkPropPredDataset(name=args.dataset, root=tgb_root(datasets_dir))
     data       = dataset_obj.get_TemporalData()
+    review_roles = args.dataset == "tgbl-review" and args.model in ("tgat", "tgat_no_enc")
+    if review_roles:
+        from src.TGB_TPNet.utils.review_roles import ReviewEvaluation
+        dataset_obj = ReviewEvaluation(dataset_obj, data)
+        data.dst = data.dst + dataset_obj.offset
+        _log(f"Review product offset {dataset_obj.offset}")
     train_data = data[dataset_obj.train_mask]
     val_data   = data[dataset_obj.val_mask]
     test_data  = data[dataset_obj.test_mask]
@@ -192,6 +207,8 @@ def main():
         dataset_identity["py_tgb_version"] = importlib.metadata.version("py-tgb")
     except importlib.metadata.PackageNotFoundError:
         dataset_identity["py_tgb_version"] = None
+    if review_roles:
+        dataset_identity["product_offset"] = dataset_obj.offset
     _log(f"Dataset loaded: {len(data)} edges, {num_nodes} nodes, msg_dim={msg_dim}")
 
     # ── Instantiate model ──────────────────────────────────────────────────────
@@ -269,7 +286,43 @@ def main():
 
     # ── Run evaluation ─────────────────────────────────────────────────────────
     from evaluate.evaluator import Evaluator
+    from evaluate.score_cache import ScoreCache, quick_indices
+    from scripts.provenance import sha256_file
+
+    queries = None
+    cache = None
+    if isinstance(m, TGATModel):
+        _log(f"TGAT scoring: {m.scoring_mode}")
+    if args.quick_test or args.score_cache:
+        if args.model not in ("tgat", "tgat_no_enc") or any(requested_counts.values()):
+            raise ValueError("Saved scores require uncapped TGAT history")
+        if args.quick_test:
+            if not args.standalone:
+                raise ValueError("Quick tests must use a separate output")
+            queries = quick_indices(test_data.t.cpu().numpy())
+            _log(f"EXPLORATORY sample: {len(queries)} queries with full history")
+        if args.score_cache:
+            features = hashlib.sha256()
+            for part in (train_data, val_data, test_data):
+                features.update(part.msg.contiguous().numpy().tobytes())
+            identity = {
+                "weights": sha256_file(Path(checkpoint)), "model": args.model,
+                "stream": dataset_identity["processed_fingerprint"],
+                "features": features.hexdigest(), "device": str(device), "torch": torch.__version__,
+                "code": {name: sha256_file(Path(REPO_DIR) / name) for name in (
+                    "models/tgat/model.py", "models/tgat/tgat_components.py",
+                    "models/tgn/tpnet_components.py", "hpc/eval.py", "evaluate/score_cache.py")},
+            }
+            identity["scoring_mode"] = m.scoring_mode
+            identity["code"]["src/TGB_TPNet/utils/tgat_scoring.py"] = sha256_file(
+                Path(REPO_DIR) / "src/TGB_TPNet/utils/tgat_scoring.py")
+            if review_roles:
+                identity["code"]["review_roles"] = sha256_file(
+                    Path(REPO_DIR) / "src/TGB_TPNet/utils/review_roles.py")
+            cache = ScoreCache(args.score_cache, identity)
+            m.score_cache = cache
     ev = Evaluator(
+        query_indices=queries,
         dataset=dataset_obj,
         train_data=train_data,
         val_data=val_data,
@@ -286,6 +339,14 @@ def main():
         skip_standard=args.skip_standard,
         standard_mrr=args.standard_mrr,
     )
+    if cache:
+        cache.close()
+        results["score_cache"] = {"reused": cache.hits, "computed": cache.writes}
+    if isinstance(m, TGATModel):
+        results["tgat_scoring"] = m.scoring_mode
+        results["test_device"] = str(device)
+    if args.standalone:
+        results["test_scope"] = "exploratory_stratified5" if args.quick_test else "full"
     results["model"]   = args.model
     results["dataset"] = args.dataset
     results["seed"]    = args.seed
@@ -293,6 +354,8 @@ def main():
     training_manifest_path = (os.path.join(os.path.dirname(os.path.abspath(checkpoint)),
                                            "manifest.json") if checkpoint else None)
     training_manifest = None
+    if args.standalone and training_manifest_path:
+        training_manifest_path = str(Path(training_manifest_path).with_name("training_manifest.json"))
     if training_manifest_path and os.path.isfile(training_manifest_path):
         with open(training_manifest_path) as manifest_file:
             training_manifest = json.load(manifest_file)
@@ -354,6 +417,11 @@ def main():
     results["constant_parameterization"] = (
         "one_plus_time_encoder_bias" if results["encoding_mode"] == "constant_input" else None)
 
+    if training_manifest and "sampling" in training_manifest:
+        results["checkpoint_validation"] = training_manifest["sampling"].get("validation")
+        results["training_negative_policy"] = training_manifest["sampling"]["policy"]
+        results["training_mask_sha256"] = training_manifest["sampling"]["mask_sha256"]
+
     # ── Save results ───────────────────────────────────────────────────────────
     ts    = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     fname = f"{args.model}_{args.dataset}_{ts}.json"
@@ -381,7 +449,7 @@ def main():
     with open(out, "w") as f:
         json.dump(results, f, indent=2)
 
-    if training_manifest is not None:
+    if training_manifest is not None and not args.standalone:
         metrics_digest = hashlib.sha256()
         with open(out, "rb") as metrics_file:
             for chunk in iter(lambda: metrics_file.read(1024 * 1024), b""):

@@ -201,6 +201,29 @@ def finalize_manifest(args):
     checkpoint = Path(args.checkpoint)
     if not checkpoint.is_file():
         raise SystemExit(f"Checkpoint not found: {checkpoint}")
+    if os.environ.get("TGAT_NEGATIVE_POLICY"):
+        receipt = path.with_name("sampling.json")
+        sampling = json.loads(receipt.read_text())
+        policy = os.environ["TGAT_NEGATIVE_POLICY"]
+        expected = "nonhistorical_random" if policy == "nonhistorical" else policy
+        if (sampling["policy"] != expected or sampling["seed"] != args.actual_seed
+                or not sampling["epochs"]):
+            raise ValueError("Training schedule does not match the requested run")
+        payload["experiment_id"] += ":" + expected
+        validation = sampling.get("validation")
+        if validation:
+            payload["experiment_id"] += ":" + validation["mode"]
+            payload["identity"]["validation_mode"] = validation["mode"]
+        payload["identity"]["negative_policy"] = expected
+        payload["identity"]["training_device"] = os.environ.get("TGAT_DEVICE", "cuda")
+        payload["identity"]["validation_device"] = os.environ.get(
+            "TGAT_VALIDATION_DEVICE", payload["identity"]["training_device"])
+        payload["identity"]["validation_scoring"] = os.environ.get("TGAT_SCORING", "joint")
+        payload["sampling"] = sampling
+        payload["artifacts"]["sampling"] = {
+            "path": str(receipt.resolve()), "byte_size": receipt.stat().st_size,
+            "sha256": sha256_file(receipt),
+        }
     payload["status"] = "succeeded"
     payload["identity"]["actual_seed"] = args.actual_seed
     payload["artifacts"]["checkpoint"] = {

@@ -10,11 +10,15 @@ is added to history.
 """
 
 import argparse
+import sys
 import hashlib
 import json
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 
@@ -283,9 +287,10 @@ def main():
     parser.add_argument("--batch-target", type=int, default=200)
     args = parser.parse_args()
 
+    from src.TGB_TPNet.utils.tgb_paths import tgb_root
     from tgb.linkproppred.dataset_pyg import PyGLinkPropPredDataset
 
-    dataset = PyGLinkPropPredDataset(name=args.dataset, root=args.datasets_dir)
+    dataset = PyGLinkPropPredDataset(name=args.dataset, root=tgb_root(args.datasets_dir))
     src, dst, times, splits = dataset_arrays(dataset)
     rows, summary = annotate_stream(src, dst, times, splits, args.batch_target)
 

@@ -59,6 +59,10 @@ def parse_args():
 
 def _apply_patches(repo_dir: str) -> None:
     patches_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "patches")
+    if os.environ.get("TGAT_NEGATIVE_POLICY"):
+        # The vendor package also uses the name models. Copy these as top-level modules.
+        for name in ("recency_sampling.py", "recency_training.py"):
+            shutil.copy(os.path.join(patches_dir, "..", "..", name), repo_dir)
     patch_map = {
         "train_link_prediction.py": "train_link_prediction.py",
         "evaluate_models_utils.py": os.path.join("utils", "evaluate_models_utils.py"),
@@ -75,11 +79,13 @@ def main():
     args = parse_args()
 
     import torch
-    if args.gpu is None:
-        args.gpu = 0 if torch.cuda.is_available() else -1
-    if args.gpu < 0 or not torch.cuda.is_available():
-        raise SystemExit("ERROR: No CUDA GPU found. Training requires a GPU.")
-    _log(f"GPU {args.gpu}: {torch.cuda.get_device_name(args.gpu)}")
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    from src.TGB_TPNet.utils.tgat_device import tgat_device
+    args.gpu = 0 if args.gpu is None else args.gpu
+    device = tgat_device(torch, args.gpu)
+    if not device.startswith("cuda"):
+        args.gpu = -1
+    _log(f"Device: {device}")
 
     if args.checkpoints_dir:
         ckpt_dir = os.path.join(args.checkpoints_dir, args.dataset)

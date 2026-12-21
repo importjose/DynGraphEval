@@ -123,7 +123,7 @@ def _load_resume_checkpoint(path, model, optimizer, early_stopping, model_name, 
 
 
 def _gpu_mem_str(device):
-    if not torch.cuda.is_available():
+    if not str(device).startswith("cuda"):
         return ""
     alloc = torch.cuda.memory_allocated(device) / 1024 ** 3
     reserved = torch.cuda.memory_reserved(device) / 1024 ** 3
@@ -134,6 +134,9 @@ if __name__ == "__main__":
     warnings.filterwarnings('ignore')
 
     args = get_link_prediction_args(is_evaluation=False)
+    if os.environ.get("TGAT_DEVICE"):
+        from utils.tgat_device import tgat_device
+        args.device = tgat_device(torch, args.gpu)
 
     # ── MLflow setup ─────────────────────────────────────────────────────────
     _mlflow_uri = os.environ.get("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
@@ -161,7 +164,7 @@ if __name__ == "__main__":
     # ── Data ─────────────────────────────────────────────────────────────────
     node_raw_features, edge_raw_features, full_data, train_data, val_data, test_data, \
         eval_neg_edge_sampler, eval_metric_name = \
-        get_link_prediction_data(dataset_name=args.dataset_name, logger=logger)
+        get_link_prediction_data(dataset_name=args.dataset_name, logger=logger, review_roles=True)
 
     train_neighbor_sampler = get_neighbor_sampler(
         data=train_data, sample_neighbor_strategy=args.sample_neighbor_strategy,
@@ -192,23 +195,34 @@ if __name__ == "__main__":
     else:
         _val_bs = args.batch_size
 
-    # Use a subset of val for early stopping — representative but much faster.
-    # Full val is only used for the final evaluation after training completes.
+    # Build canonical batches on the original stream before selecting any subset.
+    policy = os.environ.get("TGAT_NEGATIVE_POLICY")
+    if policy and (os.environ.get("CONSTANT_TIME_INPUT") == "1"
+                   or (os.environ.get("ZERO_TIME_ENCODER") == "1") != True):
+        raise ValueError("Time encoder flags conflict with the controlled TGAT condition")
+    val_fraction = 1.0 if policy else VAL_SUBSET
     _val_limit = int(os.environ.get("DYNGRAPHEVAL_MAX_VAL_EVENTS", "0"))
     _val_requested = (_val_limit if _val_limit > 0
-                      else int(len(val_data.src_node_ids) * VAL_SUBSET))
+                      else int(len(val_data.src_node_ids) * val_fraction))
     _val_n = complete_timestamp_prefix_length(
         val_data.node_interact_times, _val_requested)
     val_idx_data_loader = get_timestamp_grouped_idx_data_loader(
         val_data.node_interact_times, _val_bs, stop=_val_n)
+    if policy:
+        from recency_training import validation_batches, validation_comparison
+        mode = "smoke_prefix" if _val_limit > 0 else os.environ.get("TGAT_VALIDATION", "full")
+        val_idx_data_loader, validation = validation_batches(val_idx_data_loader, mode)
+        _val_n = validation["events"]
+        validation["reuse_source"] = args.sample_neighbor_strategy == "recent"
+        print("Validation selection:", validation, flush=True)
     test_idx_data_loader = get_idx_data_loader(
         indices_list=list(range(len(test_data.src_node_ids))),
         batch_size=_val_bs, shuffle=False)
 
     print(f"\nDataset:        {args.dataset_name}")
     print(f"Train edges:    {_train_n:,} actual ({_train_requested:,} requested) of {len(train_data.src_node_ids):,}")
-    print(f"Val edges:      {_val_n:,} actual ({_val_requested:,} requested) of {len(val_data.src_node_ids):,}")
-    print(f"Train batch:    {args.batch_size}  |  Val batch: {_val_bs}  (× 999 negatives)")
+    print(f"Val edges:      {_val_n:,} selected of {len(val_data.src_node_ids):,}")
+    print(f"Train batch:    {args.batch_size}  |  Val group target: {_val_bs}")
     print(f"Batches/epoch:  train={len(train_idx_data_loader):,}  val={len(val_idx_data_loader):,}")
     print(f"Val frequency:  every {VAL_EVERY_N_EPOCHS} epoch(s)")
 
@@ -227,15 +241,24 @@ if __name__ == "__main__":
         print(f"Run {run + 1}/{args.num_runs}  |  model: {args.model_name}  |  dataset: {args.dataset_name}")
         print(f"{'='*60}")
 
-        _mlflow_run = mlflow.start_run(
-            run_name=f"{args.model_name}_{args.dataset_name}_seed{actual_seed}"
-        )
+        condition = os.environ.get("TGAT_STUDY_CONDITION")
+        name = f"{args.model_name}_{args.dataset_name}_seed{actual_seed}"
+        _mlflow_run = mlflow.start_run(run_name=f"{condition}_{name}" if condition else name)
+        if condition and policy:
+            schedule = Path(os.environ["TGAT_SCHEDULE_PATH"])
+            schedule.with_name("mlflow_run_id").write_text(_mlflow_run.info.run_id)
+            mlflow.set_tags({"condition": condition, "attempt": schedule.parent.name})
         mlflow.set_tags({
             "model":   args.model_name,
             "dataset": args.dataset_name,
             "seed":    str(actual_seed),
         })
+        if policy:
+            mlflow.log_params({f"validation_{k}": v for k, v in validation.items()
+                               if v is not None})
         mlflow.log_params({
+            "training_negative_policy": ("nonhistorical_random" if policy == "nonhistorical"
+                                         else policy or args.train_negative_sample_strategy),
             "model":                    args.model_name,
             "dataset":                  args.dataset_name,
             "seed":                     actual_seed,
@@ -388,6 +411,13 @@ if __name__ == "__main__":
         # ── Resume from checkpoint if available ───────────────────────────────
         saved_models_dir = "./saved_models"
         resume_epoch, resume_path = _find_latest_resume_checkpoint(saved_models_dir, args.prefix)
+        controlled = None
+        if policy:
+            from recency_training import ControlledTraining
+            if resume_path:
+                raise ValueError("Controlled conditions require a fresh attempt")
+            controlled = ControlledTraining(args, policy, os.environ["TGAT_SCHEDULE_PATH"])
+            controlled.validation = validation
         start_epoch = 0
         resume_memory_backup = None
         if resume_path:
@@ -425,6 +455,8 @@ if __name__ == "__main__":
             if args.use_random_projection:
                 random_projections.reset_random_projections()
 
+            if controlled:
+                controlled.start(train_data, _train_n, epoch)
             train_losses, train_metrics = [], []
             train_idx_data_loader_tqdm = tqdm(train_idx_data_loader, ncols=120)
 
@@ -436,13 +468,21 @@ if __name__ == "__main__":
                     train_data.node_interact_times[train_data_indices], \
                     train_data.edge_ids[train_data_indices]
 
-                batch_neg_src_node_ids, batch_neg_dst_node_ids = train_neg_edge_sampler.sample(
-                    size=len(batch_src_node_ids) * args.train_neg_num,
-                    batch_src_node_ids=batch_src_node_ids,
-                    batch_dst_node_ids=batch_dst_node_ids,
-                    current_batch_start_time=batch_node_interact_times[0],
-                    current_batch_end_time=batch_node_interact_times[-1])
-                batch_neg_node_interact_times = np.repeat(batch_node_interact_times, args.train_neg_num)
+                if controlled:
+                    # TGAT reads history from the full strict-prior neighbor index.
+                    # Keep canonical positive batches intact, even excluded rows.
+                    selected = controlled.batch(train_data_indices, batch_src_node_ids, batch_node_interact_times)
+                    if selected is None:
+                        continue  # Stateless TGAT has no history updates to replay.
+                    keep, batch_neg_src_node_ids, batch_neg_dst_node_ids, batch_neg_node_interact_times = selected
+                else:
+                    batch_neg_src_node_ids, batch_neg_dst_node_ids = train_neg_edge_sampler.sample(
+                        size=len(batch_src_node_ids) * args.train_neg_num,
+                        batch_src_node_ids=batch_src_node_ids,
+                        batch_dst_node_ids=batch_dst_node_ids,
+                        current_batch_start_time=batch_node_interact_times[0],
+                        current_batch_end_time=batch_node_interact_times[-1])
+                    batch_neg_node_interact_times = np.repeat(batch_node_interact_times, args.train_neg_num)
 
                 if args.model_name in ['TGAT', 'CAWN', 'TCL']:
                     batch_src_node_embeddings, batch_dst_node_embeddings = \
@@ -516,6 +556,10 @@ if __name__ == "__main__":
                         src_node_ids=batch_src_node_ids, dst_node_ids=batch_dst_node_ids,
                         node_interact_times=batch_node_interact_times)
 
+                if controlled:
+                    # One negative per retained logit. BCE and training MRR both
+                    # see only the matched examples.
+                    positive_probabilities = controlled.retain_logits(positive_probabilities, keep)
                 loss = train_loss_fn.forward(
                     positive_logits=positive_probabilities,
                     negative_logits=negative_probabilities)
@@ -546,9 +590,12 @@ if __name__ == "__main__":
                 if args.model_name in ['JODIE', 'DyRep', 'TGN', 'PINT']:
                     model[0].memory_bank.detach_memory_bank()
 
+            if controlled:
+                controlled.finish()
             train_elapsed = time.time() - epoch_start
-            mean_train_loss = np.mean(train_losses)
-            mean_train_mrr = np.mean([m[eval_metric_name] for m in train_metrics])
+            train_mean = controlled.mean if controlled else np.mean
+            mean_train_loss = train_mean(train_losses)
+            mean_train_mrr = train_mean([m[eval_metric_name] for m in train_metrics])
             print(f"  Train done in {train_elapsed:.0f}s | "
                   f"loss: {mean_train_loss:.4f} | {eval_metric_name}: {mean_train_mrr:.4f}"
                   f"{_gpu_mem_str(args.device)}")
@@ -565,7 +612,7 @@ if __name__ == "__main__":
                         f'train loss: {mean_train_loss:.4f}')
             for metric_name in train_metrics[0].keys():
                 logger.info(f'train {metric_name}: '
-                            f'{np.mean([m[metric_name] for m in train_metrics]):.4f}')
+                            f'{train_mean([m[metric_name] for m in train_metrics]):.4f}')
 
             # ── Memory backup (needed for both checkpointing and val restore) ─
             mem_backup_for_ckpt = None
@@ -592,7 +639,7 @@ if __name__ == "__main__":
             if args.use_random_projection:
                 train_backup_random_projections = random_projections.backup_random_projections()
 
-            print(f"  Validating ({len(val_idx_data_loader)} batches × {_val_bs} edges × 999 negatives, {VAL_SUBSET*100:.0f}% of val)...")
+            print(f"  Validating ({len(val_idx_data_loader)} batches, {_val_n} val events)...")
             val_start = time.time()
             val_losses, val_metrics = evaluate_model_link_prediction(
                 dataset_name=args.dataset_name, model_name=args.model_name,
@@ -602,10 +649,17 @@ if __name__ == "__main__":
                 evaluate_neg_edge_sampler=eval_neg_edge_sampler,
                 evaluator=evaluator, evaluate_data=val_data,
                 loss_func=loss_func, num_neighbors=args.num_neighbors,
-                time_gap=args.time_gap, logger=logger)
+                time_gap=args.time_gap, logger=logger,
+                reuse_tgat_source=bool(controlled and validation["reuse_source"]))
             val_elapsed = time.time() - val_start
 
             mean_val_mrr = np.mean([m[eval_metric_name] for m in val_metrics])
+            if controlled and validation["mode"] == "full":
+                comparison = validation_comparison(
+                    val_idx_data_loader, val_metrics, eval_metric_name, epoch + 1)
+                with controlled.path.with_name("validation_comparison.jsonl").open("a") as report:
+                    report.write(json.dumps(comparison) + "\n")
+                mlflow.log_metric("val_mrr_stratified5", comparison["sample_mrr"], step=epoch)
             print(f"  Val done in {val_elapsed:.0f}s | "
                   f"val {eval_metric_name}: {mean_val_mrr:.4f} | "
                   f"val loss: {np.mean(val_losses):.4f}")
@@ -645,7 +699,7 @@ if __name__ == "__main__":
                 for metric_name in val_metrics[0].keys()
             ]
             early_stop = early_stopping.step(val_metric_indicator, model, args, epoch + 1)
-            if early_stop:
+            if early_stop and not controlled:
                 print(f"  Early stopping triggered (patience={args.patience}).")
                 break
 
@@ -661,7 +715,7 @@ if __name__ == "__main__":
 
         single_run_time = time.time() - run_start_time
         max_mem_mb = torch.cuda.max_memory_allocated(device=args.device) / 1024 / 1024 \
-            if torch.cuda.is_available() else 0
+            if str(args.device).startswith("cuda") else 0
 
         print(f"\n{'='*60}")
         print(f"Run {run + 1} complete in {single_run_time/60:.1f} min  |  "

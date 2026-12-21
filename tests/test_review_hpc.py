@@ -79,8 +79,28 @@ class ReviewTracking(unittest.TestCase):
             uid = source.create_run("0", tags={"attempt": "123"}).info.run_id
             source.log_param(uid, "seed", 1)
             source.log_metric(uid, "val_mrr", .3, step=2)
-            source.set_terminated(uid)
             (run / "mlflow_run_id").write_text(uid)
+            from scripts.review_snapshot import snapshot
+            from scripts.review_tracking import publish
+            uri = f"sqlite:///{root}/target.db"
+            target = MlflowClient(tracking_uri=uri)
+            (run / "status").write_text("train")
+            def poll():
+                result = subprocess.run(
+                    [os.sys.executable, "-", str(root)], text=True, check=True,
+                    input=Path("scripts/review_snapshot.py").read_text(), capture_output=True)
+                publish(target, json.loads(result.stdout))
+            poll()
+            poll()
+            eid = target.get_experiment_by_name(EXPERIMENT).experiment_id
+            active = target.search_runs([eid])[0]
+            self.assertEqual(active.info.status, "RUNNING")
+            source.log_metric(uid, "val_mrr", .5, step=3)
+            source.set_terminated(uid)
+            (run / "status").write_text("test")
+            poll()
+            self.assertEqual(target.get_run(active.info.run_id).info.status, "RUNNING")
+            self.assertEqual(target.get_run(active.info.run_id).data.tags["phase"], "test")
             (run / "checkpoint.pkl").write_bytes(b"model")
             cohort = {"mrr": .5, "return": {"mrr": .3}, "explore": {"mrr": .6}}
             data = dict(dataset="tgbl-review", actual_seed=1, n_test=728919,
@@ -91,7 +111,8 @@ class ReviewTracking(unittest.TestCase):
                         recency_online=cohort, recency_frozen=cohort)
             (run / "metrics.json").write_text(json.dumps(data))
             export(run)
-            uri = f"sqlite:///{root}/target.db"
+            self.assertIsNotNone(snapshot(root, run)["end"])
+            poll()
             with patch.dict(os.environ, MLFLOW_TRACKING_URI=uri):
                 sync(root / "review-exports")
                 sync(root / "review-exports")
@@ -99,4 +120,7 @@ class ReviewTracking(unittest.TestCase):
             runs = target.search_runs([target.get_experiment_by_name(EXPERIMENT).experiment_id])
             self.assertEqual(len(runs), 1)
             self.assertEqual(runs[0].data.metrics["test_online_mrr"], .5)
-            self.assertEqual(target.get_metric_history(runs[0].info.run_id, "val_mrr")[0].step, 2)
+            self.assertEqual(runs[0].info.status, "FINISHED")
+            self.assertEqual(runs[0].data.tags["phase"], "complete")
+            self.assertEqual(runs[0].info.run_id, active.info.run_id)
+            self.assertCountEqual([m.step for m in target.get_metric_history(active.info.run_id, "val_mrr")], [2, 3])

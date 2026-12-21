@@ -321,3 +321,22 @@ enough quota for the dataset, checkpoints and per-event outputs.
   history, parameters and test metrics into dyngrapheval-review. Repeating
   the sync skips previously imported runs. The default server is
   `http://localhost:5050`. Compute jobs require no network connection to it.
+
+#### Live Reviews metrics from your Mac
+
+With MLflow running locally, run `make review-mlflow-live` in one Mac terminal
+and authenticate to Athene there. Keep the HPC checkout at the submitted
+revision until the queue drains. The watcher sends a small Python 3 reader
+over SSH, reuses the SSH connection, and polls every 30 seconds (override
+with `REVIEW_INTERVAL=60`). No inbound port or public MLflow URL is required.
+
+The reader opens each job's SQLite database read-only. It returns parameters,
+tags and metric histories, switching to the verified export after testing.
+Look in `dyngrapheval-review` for the job's `slurm_id` and `phase` tags.
+Runs appear when the trainer initializes MLflow. Metrics arrive at the
+trainer's logging cadence, including peak GPU memory at training completion.
+A hard kill can leave a stale phase, so check Slurm for authoritative status.
+
+Ctrl-C stops the watcher. Restart it to catch up after sleep or disconnection.
+Run only one importer at a time. The live and one-shot commands share the
+source run ID and skip previously imported metric points.

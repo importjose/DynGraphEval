@@ -1,4 +1,4 @@
-"""Transfer completed Reviews runs without moving databases or per-event files."""
+"""Transfer live and completed Reviews runs without moving databases or per-event files."""
 import argparse
 import hashlib
 import json
@@ -57,26 +57,44 @@ def sync(folder):
     if not files:
         print("No completed Reviews runs available yet.")
         return
+    for path in files:
+        publish(client, json.loads(path.read_text()), path.stem)
+
+
+def publish(client, packet, expected_uid=None):
+    tags = dict(packet["tags"])
+    uid = tags["source_run"]
+    if not (len(uid) == 32 and uid.isalnum() and expected_uid in (None, uid)):
+        raise ValueError("Invalid source run")
     experiment = client.get_experiment_by_name(EXPERIMENT)
     eid = experiment.experiment_id if experiment else client.create_experiment(EXPERIMENT)
-    for path in files:
-        packet = json.loads(path.read_text())
-        uid = packet["tags"]["source_run"]
-        if not (len(uid) == 32 and uid.isalnum() and uid == path.stem):
-            raise ValueError(f"Invalid source run in {path}")
-        matches = client.search_runs([eid], f"tags.source_run = '{uid}'")
-        if any(r.info.status == "FINISHED" for r in matches):
-            print("Already synced", packet["name"])
-            continue
-        target = matches[0] if matches else client.create_run(
-            eid, tags=packet["tags"], run_name=packet["name"], start_time=packet["start"])
-        rid = target.info.run_id
-        client.log_batch(rid, params=[Param(k, v) for k, v in packet["params"].items()])
-        history = [Metric(*row) for row in packet["history"]]
-        for i in range(0, len(history), 500):
-            client.log_batch(rid, metrics=history[i:i + 500])
+    matches = client.search_runs([eid], f"tags.source_run = '{uid}'")
+    if any(r.info.status == "FINISHED" for r in matches):
+        return
+    if packet["end"] is not None:
+        tags["phase"] = "complete"
+    target = matches[0] if matches else client.create_run(
+        eid, tags=tags, run_name=packet["name"], start_time=packet["start"])
+    rid = target.info.run_id
+    for key, value in tags.items():
+        if target.data.tags.get(key) != value:
+            client.set_tag(rid, key, value)
+    params = [Param(k, v) for k, v in packet["params"].items() if k not in target.data.params]
+    # Compare full point identities so restarting the watcher or running the
+    # original final sync never replays already imported epoch history.
+    seen = {(m.key, m.timestamp, m.step) for key in target.data.metrics
+            for m in client.get_metric_history(rid, key)}
+    history = [Metric(k, v, ts, step) for k, v, ts, step in packet["history"]
+               if (k, ts, step) not in seen]
+    if params:
+        client.log_batch(rid, params=params)
+    for i in range(0, len(history), 500):
+        client.log_batch(rid, metrics=history[i:i + 500])
+    if packet["end"] is not None:
         client.set_terminated(rid, end_time=packet["end"])
-        print("Synced", packet["name"], rid)
+    elif tags["phase"].startswith("FAILED") and target.info.status != "FAILED":
+        client.set_terminated(rid, status="FAILED")
+    print(packet["name"], tags["phase"], f"+{len(history)} metrics", rid, flush=True)
 
 
 if __name__ == "__main__":

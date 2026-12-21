@@ -25,6 +25,7 @@ help:
 	  'make test-full    Score the full test set, reusing saved scores' \
 	  'make test-resume  Continue full scoring from saved scores' \
 	  'make review-hpc    Submit 12 independent Reviews jobs from Athene' \
+	  'make review-mlflow-live  Watch Athene metrics from this Mac via SSH' \
 	  'make review-mlflow Import completed Reviews runs from the Mac' \
 	  'make review-preflight  Check ID mapping, official negatives and day bands' \
 	  'make review-smoke CONDITION=A DEVICE=hybrid  Run one bounded Reviews job' \
@@ -301,3 +302,9 @@ review-mlflow: mlflow-check
 	@mkdir -p "$(LOCAL_DATA)/review-exports"
 	rsync -az -e "ssh $(HPC_SSH_OPTS)" "$(HPC_HOST):$(HPC_DATA_DIR)/review-exports/" "$(LOCAL_DATA)/review-exports/"
 	@MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/review_tracking.py sync "$(LOCAL_DATA)/review-exports"
+
+.PHONY: review-mlflow-live
+REVIEW_INTERVAL ?= 30
+review-mlflow-live: mlflow-check
+	@MLFLOW_TRACKING_URI="$(MLFLOW_SERVER)" $(PYTHON) scripts/review_live.py \
+		"$(HPC_HOST)" "$(HPC_DATA_DIR)" --options="$(HPC_SSH_OPTS)" --interval "$(REVIEW_INTERVAL)"

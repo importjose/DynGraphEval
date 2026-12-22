@@ -1,0 +1,4 @@
+rule,sensitivity,specificity,balanced_accuracy
+broken_count,1.0000000,1.0000000,1.0000000
+fixed_count,0.0000000,1.0000000,0.5000000
+first_is_familiar,0.5005971,0.5005721,0.5005846

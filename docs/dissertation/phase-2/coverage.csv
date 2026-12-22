@@ -1,0 +1,10 @@
+outcome,task,possible_edits,scored_edits,possible_editors,scored_editors
+return,within,21077,7369,1872,420
+return,matched,21077,7369,1872,420
+return,combined,21077,7369,1872,420
+discovery,within,2544,2544,1766,1766
+discovery,matched,2544,874,1766,324
+discovery,combined,2544,874,1766,324
+all,within,23621,9913,2776,1905
+all,matched,23621,8243,2776,504
+all,combined,23621,8243,2776,504

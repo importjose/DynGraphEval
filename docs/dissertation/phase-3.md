@@ -11,7 +11,7 @@ Yes for both available TGAT pairs, provisionally. These are reported event-weigh
 |1|.0416|.0207|.3668|.4823|
 |2|.0417|.0205|.3658|.4817|
 
-A trained against unfamiliar alternatives and C against familiar ones. Compare methods within each protocol. Official and familiar lists differ in length and composition. These aggregate files cannot establish which model finds the right page among unfamiliar choices. Ten successful runs share the processed data fingerprint and training mask. The transferred manifests for 5015623 and 5015624 say running, with empty status files and no metrics. Scheduler outcomes remain unknown. We lack event-level pairing, intervals and the third A/C seed.
+A trained against unfamiliar alternatives and C against familiar ones. Compare methods within each protocol. Official and familiar lists differ in length and composition. These aggregate files cannot establish which model finds the right page among unfamiliar choices. Ten successful runs share the processed data fingerprint and training mask. Slurm accounting confirmed both original jobs 5015623 and 5015624 timed out after 24 hours. Their transferred manifests still say running. Replacement jobs were reported running and remain unverified. We lack event-level pairing, intervals and the third A/C seed.
 
 ## What does a return mean?
 
@@ -29,4 +29,58 @@ The [evaluator](../../evaluate/evaluator.py) groups scores by whether the pair e
 
 Recency beats personal frequency on both native streams. Against popularity the Reviews gap is uncertain [−.005, .050], including when restricted to 4–9 alternatives [−.073, .035]. Daily grouping weakens the Wikipedia frequency contrast. We retained the original test rows and withheld all same-day history, changing both labels and eligibility. This sensitivity check cannot isolate timestamp precision alone.
 
-Run `.venv/bin/python -m scripts.phase_three` and `make test` with local processed TGB streams and the 12 selected run directories. Missing metrics remain blank. Pending work includes scheduler verification, strict event comparisons, third dataset, TGN, controlled lists and separate review.
+Run `.venv/bin/python -m scripts.phase_three` and `make test` with local processed TGB streams and the 12 selected run directories. Missing metrics remain blank. Pending work includes replacement verification, strict event comparisons, Comment training, TGN, controlled lists and separate review.
+
+## Can a history-only predictor identify rare Amazon returns?
+
+**Only weakly at the tested threshold.** A return means another review by the same user of the same product. This measures recorded reviews, not purchases. We refit the [Phase 2 features](../../scripts/phase_two.py) on 3,413,837 training events, selected the highest cutoff maximizing event F1 on 730,784 validation events, then evaluated once on 728,919 later events from 192,211 users. All same-day destinations stay hidden until that day ends. Models see prior counts, repeat rates, time since previous activity and cold-start status. No candidate information enters the predictor.
+
+[Event-weighted results](phase-3/decision.csv) on 1,215 returns follow. Average precision measures ranking quality across thresholds. Brier error measures probability accuracy and lower is better.
+
+|Method|Average precision|Brier error|
+|---|---:|---:|
+|Training repeat fraction|.001667|.00166416|
+|Running global fraction|.001808|.00166413|
+|User history fraction|.002693|.00175819|
+|Logistic regression|.004740|.00166325|
+
+At the 1.433% probability cutoff the model flagged 1,399 events. Only 20 were repeats (1.43% precision, 1.65% recall). The ranking signal is real in this sample, but the predictor missed 1,195 repeats. [Calibration](phase-3/calibration.csv) shows overprediction overall, averaging .228% against .167% observed. Excluding events without prior user history left average precision at .004740.
+
+[Paired user bootstrap](phase-3/decision_intervals.csv) with 10,000 draws, seed 2026, gives a logistic minus training-rate Brier difference of −0.91 per million [−2.30, +0.75] per event and +0.24 [−1.04, +2.23] per equally weighted user. Neither establishes an improvement. Intervals condition on this fitted model and split. In the CSV, edit means event and editor means user. Flags and found are raw counts. The running global rule flags nothing at its validation cutoff, so its precision is undefined.
+
+**Decision.** Keep a simple base-rate comparison in Phase 4. The large Wikipedia probability improvement did not carry over clearly. Test any switching rule against separate specialist rankings and a fixed mixture before relying on it.
+
+## Which data should come next?
+
+[Strict-history coverage](phase-3/support.csv) uses TGB chronological splits and keeps timestamp groups intact. The five-way lists need four other destinations of the same type. Combined lists require five familiar and five unfamiliar including the answer. Unfamiliar alternatives must have appeared globally before the timestamp. We exclude every simultaneous positive. Counts indicate possible lists before checking model score coverage.
+
+|Dataset|Validation repeat share|Test repeat share|Eligible combined returns / discoveries on test|
+|---|---:|---:|---:|
+|Reviews|0.17%|0.17%|1,133 / 574,527|
+|Comment|18.21%|17.66%|1,128,744 / 5,149,485|
+|Coin|86.20%|87.86%|2,288,052 / 283,290|
+|Wikipedia|90.82%|89.23%|7,369 / 874|
+
+**Select tgbl-comment.** Coin passed the literal intermediate-rate screen, but its validation share was only 4.62 percentage points below Wikipedia. We extended screening to Comment for better separation. This choice was made using validation recurrence and coverage before new candidate-dataset model comparisons. Both candidates exceed 100 events and 30 sources per outcome. Comment remains discovery-heavy. Its 44,314,507 events warrant a resource pilot before full training. Minimum timestamp increments are one raw unit on Comment, Coin and Wikipedia versus 86,400 on Reviews.
+
+## What can be reused?
+
+[Inventory](phase-3/artifacts.csv) checks local metrics against manifest hashes. The checkpoint and per-event identifiers agree across metadata for all ten completed runs. Neither payload was included in the compact transfer, so their contents remain unverified. Each run reports 1,457,838 records across frozen and online evaluations. [Evaluation](../../hpc/eval.py) writes ranks and lists, and the [launcher](../../hpc/slurm/_common.sh) did not enable per-candidate score caching for these runs. Original ranks can support relabeling after retrieval. New five-way and combined lists need checkpoint rescoring. The four A/C checkpoints for seeds 1 and 2 total only 4,418,696 bytes according to manifests. Verify hashes before use. Keep A0 and B0 replacements separate from the timed-out originals.
+
+For TGN, first pilot one validation slice with intact timestamp groups. Check state updates, shared training masks, sampler policies, seed and event alignment against TGAT before scaling. This screen does not establish architecture replication.
+
+### Reproduce the additional checks
+
+Use the Phase 2 environment and the original Reviews metadata snapshot. The following downloads only the compressed edge members from the public TGB archives. The [screening script](../../scripts/phase_three_support.py) checks lengths and CRCs and expands CSVs under ignored data/phase3. No remote negative lists are needed.
+
+```sh
+mkdir -p data/phase3
+base=https://object-arbutus.alliancecan.ca/swift/v1/14c95234f6cd4a21a47deafe20cce2a7/tgb
+curl -fL -r 0-743037069 "$base/tgbl-coin-v2.zip" -o data/phase3/coin.member
+curl -fL -r 0-552068963 "$base/tgbl-comment.zip" -o data/phase3/comment.member
+.venv/bin/python -m scripts.phase_three_support
+.venv/bin/python -m scripts.phase_three_reviews
+make test
+```
+
+The compressed member SHA256 values are `d1ec907333cb1568c1d04027335befea8b455e8c573b5cad8363c1718953bd56` (Coin) and `ec7deaf88274d5c0aa2ba275ebdd7120a9ed46f2c327620700e69645d7a63ba2` (Comment).

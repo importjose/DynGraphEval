@@ -2,7 +2,9 @@
 
 Markdown files are the canonical research and protocol documentation.
 
-- `TIME_ENCODING_PAPER_PLAN.md` controls execution order.
+- [Dissertation direction](dissertation/research-direction.md) proposes the overall research question, validation plan and next decision. [Wikipedia pilot](dissertation/catalog-pilot/README.md) records the exploratory evidence.
+- [Phase 3 guide](dissertation/phase-3-research-guide.md) preserves the agreed comparisons.
+- `TIME_ENCODING_PAPER_PLAN.md` controls execution order for the time-encoding paper.
 - `PHASE1_AUDIT.md` records audit findings and gates.
 - `EXPERIMENT_PROTOCOL.md` defines causal history, candidate, and reporting rules.
 - `TIME_ENCODER_GUIDE.md` is the maintained implementation guide.

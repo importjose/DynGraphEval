@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What did the model learn? · DynGraphEval roadmap</title>
+<style>
+:root{--ink:#132e30;--muted:#466062;--paper:#f8f7ef;--line:#cdd6cb;--green:#006b59;--mint:#dcf1e6;--red:#a84320;--peach:#ffe6cf}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:22px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,main,footer{width:min(1120px,90%);margin:auto}
+a{color:var(--green);text-underline-offset:4px}
+h1,h2,h3,p{margin:0 0 16px}
+h1,h2{font:normal clamp(35px,4vw,51px)/1.06 Georgia,serif;letter-spacing:-.042em;text-wrap:balance}
+h1{font-size:clamp(50px,6.3vw,80px);margin:16px 0 22px}
+h3{font-size:1.12em;line-height:1.32;margin-bottom:8px}
+.brand,.pair,.controls,.top{display:flex;align-items:center;gap:12px}
+.top{padding:21px 0;justify-content:space-between;border-bottom:1px solid var(--line);font-size:14px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.7px}
+.label,small,nav b{font:600 12px/1.5 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--green)}
+.hero{display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:5%;padding:54px 0}
+.hero p{font-size:20px;line-height:1.5;max-width:540px}
+.hero svg{width:100%;display:block}
+button,.start{font:inherit;font-size:15px;font-weight:650;cursor:pointer;border:1px solid var(--green);border-radius:30px;padding:10px 19px;color:var(--green);background:transparent;text-decoration:none;display:inline-block}
+.start,button[aria-pressed=true]{color:white;background:var(--green)}
+.start{margin-top:8px;padding:12px 23px}
+button:hover,.start:hover{box-shadow:0 0 0 3px #006b5926}
+main{display:grid;grid-template-columns:220px minmax(0,750px);gap:8%;border-top:1px solid var(--line);justify-content:center}
+nav{position:sticky;top:24px;align-self:start;padding-top:36px}
+nav a{display:block;text-decoration:none;font-size:14px;padding:9px 8px;border-left:2px solid var(--line);color:var(--muted)}
+nav span{font:12px Menlo,monospace;margin:0 10px 0 4px}
+nav a.active,nav a:hover{border-color:var(--green);color:var(--green);font-weight:650;background:#e8f1e6}
+nav b{display:block;margin-bottom:15px}
+section{padding:50px 0;border-bottom:1px solid var(--line)}
+section .label{display:block;margin-bottom:14px}
+section>p:first-of-type{font-size:19px}
+.box,.lab,details{background:#fffefa;border:1px solid var(--line);border-radius:16px;padding:22px;margin:20px 0}
+.box>:last-child,.lab>:last-child,details>:last-child,section>:last-child{margin-bottom:0}
+.pair{align-items:stretch;gap:16px;margin:20px 0}
+.pair>*{flex:1;margin:0}
+.mint{background:var(--mint);border-color:transparent}
+.peach{background:var(--peach);border-color:transparent}
+.peach small{color:var(--red)}
+small{display:block;margin-bottom:8px}
+.note{font-size:15px;color:var(--muted)}
+.controls{flex-wrap:wrap;margin:14px 0}
+#choices{display:grid;gap:8px;list-style:none;padding:0;margin:20px 0}
+#choices li{display:grid;align-items:center;grid-template-columns:28px 1fr auto auto;gap:10px;padding:10px 14px;border-radius:9px;background:var(--mint)}
+#choices .new{background:var(--peach)}
+#choices em{font-style:normal;font-size:14px}
+#result{font-weight:650;min-height:3.3em}
+table{border-collapse:collapse;width:100%;font-size:16px;margin:18px 0}
+th,td{padding:13px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:#e8efe5;font-size:14px}
+td:first-child{font-weight:650}
+summary{cursor:pointer;color:var(--green);font-weight:650}
+details[open] summary{margin-bottom:12px}
+details{padding:16px 20px;margin:12px 0;font-size:16px}
+.track{height:12px;border-radius:12px;overflow:hidden;background:var(--peach);margin:7px 0 18px}
+.track i{display:block;height:100%;background:var(--green)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.timeline{padding:0;margin:24px 0 0;list-style:none}
+.timeline li{border-left:2px solid var(--line);position:relative;padding:0 0 24px 28px;margin-left:8px}
+.timeline li:last-child{padding-bottom:0}
+.timeline li:before{content:"";position:absolute;left:-8px;top:2px;width:12px;height:12px;border:1px solid var(--green);background:var(--paper);border-radius:50%}
+.timeline .done:before{background:var(--green)}
+.timeline .now:before{background:#f09452;border-color:var(--red);box-shadow:0 0 0 5px var(--peach)}
+.now small{color:var(--red)}
+footer{padding:26px 0 60px;font-size:14px}
+@media(max-width:850px){main,.hero{display:block}.hero{padding:34px 0}.hero svg{max-width:460px;margin:30px auto 0}nav{position:static;display:grid;grid-template-columns:1fr 1fr}nav b{grid-column:1/-1}nav a{padding:7px 2px}nav span{margin-right:5px}section{padding:38px 0}}
+@media(max-width:560px){body{font-size:16px}.pair{display:grid}.box,.lab{padding:17px}td,th{padding:10px 5px;font-size:14px}.top{font-size:12px}.hero p{font-size:18px}nav a{font-size:13px}#choices li{font-size:14px;gap:6px;padding:9px}#choices em{font-size:12px}.controls{gap:6px}button{padding:9px 12px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{nav,button,.start,footer{display:none}main{display:block}.hero{padding:15px 0}.box,table,.lab,details,.timeline li{break-inside:avoid}details:not([open])>:not(summary){display:block}section{padding:24px 0}body{font-size:11pt}}
+</style>
+</head>
+<body id="top">
+<header>
+<div class="top"><div class="brand"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 8L25 6 17 26Z" fill="none" stroke="#006b59" stroke-width="2"/><g fill="#006b59"><circle cx="6" cy="8" r="5"/><circle cx="17" cy="26" r="5"/></g><circle cx="25" cy="6" r="5" fill="#db6a34"/></svg>DynGraphEval</div><a href="https://github.com/importjose/DynGraphEval/issues/17">Research log ↗</a></div>
+<div class="hero"><div><span class="label">Dissertation roadmap · A beginner’s guide</span>
+<h1>What did the model learn?</h1>
+<p>A model can pick the right answer for a surprisingly simple reason. We want to find out when it takes a shortcut and when it can really tell two choices apart.</p>
+<a class="start" href="#story">Start with Alex ↓</a></div>
+<svg viewBox="0 0 480 412" role="img" aria-labelledby="chartTitle">
+<title id="chartTitle">Alex edited the Earth and Mars pages before. Will Jupiter be next?</title>
+<defs><clipPath id="planet"><circle r="55"/></clipPath><pattern id="grid" width="21" height="21" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#bbd8c3" opacity=".2"/></pattern></defs>
+<rect width="480" height="412" rx="26" fill="#123538"/><rect width="480" height="412" rx="26" fill="url(#grid)"/>
+<g stroke="#a1d8c3" stroke-width="2" fill="none"><path d="M120 204 Q135 60 273 77M120 204 Q140 357 274 329"/><path d="M120 204H339" stroke="#ffbc7e" stroke-dasharray="6 6"/></g>
+<g fill="#a7dfc6" font-family="monospace" font-size="13"><text x="39" y="42">01 / EDIT HISTORY</text><text x="131" y="103">Mon</text><text x="132" y="317">Tue</text><text x="213" y="189" fill="#ffd7ab">Next?</text></g>
+<circle cx="109" cy="204" r="47" fill="#dcf1e6"/><circle cx="109" cy="193" r="14" fill="#12665c"/><path d="M80 229Q109 186 138 229Z" fill="#12665c"/>
+<g transform="translate(288 78) scale(.68)" clip-path="url(#planet)"><circle r="55" fill="#6ac4d2"/><path fill="#c8ecad" d="M-54 -31L-23 -54 6 -36 -7 -15 -34 -9 -29 8 -51 -1ZM-17 6L-4 1 18 15 5 35 -9 49 -8 25ZM54 -28L29 -42 14 -13 28 -1 22 16 44 31 58 2Z"/></g>
+<g transform="translate(290 329)"><circle r="31" fill="#ef8862"/><path d="M-30 0Q-15 10 0 1T30 -5M-21 17L13 12" stroke="#bd5534" fill="none" stroke-width="7"/><circle cx="-9" cy="-15" r="6" fill="#ffb888"/></g>
+<g transform="translate(373 204)" clip-path="url(#planet)"><circle r="55" fill="#ffdcaf"/><path stroke="#dc794c" stroke-width="13" d="M-61 -28Q0 -15 60 -29M-60 2Q0 13 60 2M-60 33Q0 42 60 30" fill="none"/><path d="M-60 -10Q0 3 60 -12M-60 19Q0 29 60 18" stroke="#e7ae6b" stroke-width="6" fill="none"/><ellipse cx="21" cy="12" rx="17" ry="9" fill="#ac4824"/></g>
+<g fill="#fff8e9" font-family="sans-serif" font-weight="600" font-size="17" text-anchor="middle"><text x="109" y="278">Alex</text><text x="366" y="84">Earth</text><text x="363" y="336">Mars</text><text x="373" y="287">Jupiter</text></g>
+<path d="M408 52v22m-11-11h22M51 336v16m-8-8h16" stroke="#f9de9a" stroke-width="2"/></svg>
+</div></header>
+<main>
+<nav aria-label="Guide sections"><b>Eight short slices</b>
+<a href="#story"><span>01</span>The story</a>
+<a href="#shortcut"><span>02</span>Try a shortcut</a>
+<a href="#training"><span>03</span>What we change</a>
+<a href="#findings"><span>04</span>What we know</a>
+<a href="#framework"><span>05</span>Our framework</a>
+<a href="#research"><span>06</span>Prior research</a>
+<a href="#cost"><span>07</span>Testing faster</a>
+<a href="#path"><span>08</span>Roadmap</a>
+</nav>
+<article>
+<section id="story"><span class="label">01 · The story</span><h2>Which page will Alex edit next?</h2>
+<p>On Monday, Alex edits Earth on Wikipedia. On Tuesday, Alex edits Mars. On Friday, Alex edits Jupiter for the first time.</p>
+<p>Imagine covering up Friday’s answer. We show the model everything that happened earlier, tell it Alex is about to edit, and ask it to rank the possible pages.</p>
+<div class="pair"><div class="box mint"><small>Return</small><h3>Earth or Mars</h3><p>Alex has edited these pages before. We call them <strong>familiar</strong>.</p></div>
+<div class="box peach"><small>Discovery</small><h3>Jupiter or Saturn</h3><p>Alex has never edited these pages in our records. We call them <strong>unfamiliar</strong>.</p></div></div>
+<p>Alex might know all about Jupiter. Here, “unfamiliar” only describes what we can see in the edit history.</p>
+<details><summary>Where does the graph come in?</summary><p>Draw a dot for each person and page. Connect a person to a page when they edit it. Put a date on each connection. That changing network is a <strong>temporal graph</strong>. Predicting the next connection is called temporal link prediction.</p></details>
+</section>
+<section id="shortcut"><span class="label">02 · Try it yourself</span><h2>Can a shortcut look smart?</h2>
+<p>Suppose a model gives Earth 8 points, Saturn 6 and Jupiter 5. Jupiter is the correct answer. Try giving every unfamiliar page 10 extra points.</p>
+<div class="lab"><small>Illustration · Made-up scores</small>
+<div class="controls"><button id="base" aria-pressed="true">Original scores</button><button id="boost" aria-pressed="false">Add 10 to unfamiliar</button></div>
+<div aria-live="polite"><ol id="choices"></ol><p id="result"></p></div>
+<p class="note">Try changing the rivals while keeping Jupiter as the answer.</p>
+<div class="controls"><button id="toggle" aria-pressed="false">Replace Saturn with Mars</button></div></div>
+<p>When Jupiter is the only unfamiliar page, the shortcut can win. When Saturn is also present, giving both pages the same bonus leaves Saturn ahead. <strong>That’s why we test both situations.</strong></p>
+</section>
+<section id="training"><span class="label">03 · Direction A · Main experiment</span><h2>What happens when we change how the model practices?</h2>
+<p>During training, the model sees real edits and alternatives that were wrong for that moment. Researchers call those alternatives <strong>negatives</strong>. An alternative can still be the right choice tomorrow.</p>
+<p>In our proposed experiment, every model sees Jupiter as the correct answer, Earth as a familiar rival and Saturn as an unfamiliar rival. We change how much each mistake counts.</p>
+<div class="lab"><small>Three ways to grade the same practice question</small>
+<p class="note">Green represents the penalty for choosing Earth. Orange represents the penalty for choosing Saturn.</p>
+<div class="row"><strong>20% familiar</strong><span>80% unfamiliar</span></div><div class="track"><i style="width:20%"></i></div>
+<div class="row"><strong>50% familiar</strong><span>50% unfamiliar</span></div><div class="track"><i style="width:50%"></i></div>
+<div class="row"><strong>80% familiar</strong><span>20% unfamiliar</span></div><div class="track"><i style="width:80%"></i></div>
+<p class="note">The percentages apply to the two wrong answers. The correct answer always carries the same weight.</p></div>
+<h3>Where does time come in?</h3>
+<p>Imagine knowing that Alex edited Mars more recently than Earth. Now add that Mars was three days ago and Earth four days ago. Does knowing the exact gaps help?</p>
+<p>We train each version with and without a <strong>time encoder</strong>, the part that represents how long ago things happened. Both versions still see earlier interactions in order. We repeat each setting three times with different random starts. That makes 18 training runs per dataset for the core experiment.</p>
+<div class="box mint"><small>The decisive test</small><p>Take the balanced model and adjust its group scores using a prediction from existing theory. Can it reproduce the two retrained models? If retraining changes the order of Jupiter and Saturn, a shared bonus can’t explain all the change.</p></div>
+<details><summary>What would count as a useful result?</summary><p>If an adjustment reliably reproduces retraining, we may be able to save training work. If retraining changes the order but accuracy stays flat, the model behaves differently without getting better. If discovery improves and returns suffer, we report the cost of that trade-off.</p><p>We compare both the 20% and 80% models against the balanced model separately. A small or uncertain difference alone cannot establish that two methods are interchangeable.</p></details>
+</section>
+<section id="findings"><span class="label">04 · Evidence so far</span><h2>What did Wikipedia teach us?</h2>
+<p>Our earlier experiment changed which wrong answers the model saw. One version practiced against unfamiliar pages only. Another practiced against familiar pages only.</p>
+<p>We took the saved predictions and asked how much the time encoder helped when every alternative belonged to the same group as the answer.</p>
+<div class="box"><small>Observed · Wikipedia · Gain from adding time</small>
+<table><thead><tr><th>Task</th><th>Practiced against unfamiliar</th><th>Practiced against familiar</th></tr></thead><tbody><tr><td>Pick a familiar page</td><td>+.1181</td><td>+.1441</td></tr><tr><td>Pick an unfamiliar page</td><td>+.0395</td><td>+.0344</td></tr></tbody></table>
+<p class="note">These numbers measure gains in ranking score, called MRR. They are not percentages. Compare the two numbers on the same row because the tasks have different numbers of rivals.</p></div>
+<h3>Returns gave us a lead.</h3>
+<p>Across 13,881 edits, time helped more when the model practiced against familiar pages. All three runs agreed on the direction. That model still finished behind the other time-enabled model. A larger improvement can mean starting further behind.</p>
+<h3>Discovery is still an open question.</h3>
+<p>Across 2,528 edits, time helped under both training rules. Which rule benefited more changed across runs. The new experiment will hold the examples fixed to isolate the effect of changing their penalties.</p>
+<details><summary>How do we score a prediction?</summary><p>First place earns 1 point, second earns ½ and third earns ⅓. Average these points over edits to get <strong>mean reciprocal rank</strong>, or MRR. A higher number means the correct page usually appears nearer the top.</p><p>For example, with familiar practice, the return score went from .6520 without the time encoder to .7961 with it. The difference is +.1441. These exploratory results describe our saved Wikipedia models. <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/catalog-pilot/learning.csv">See the results by run and weighting</a>.</p></details>
+<details><summary>Why do we also give each editor an equal vote?</summary><p>One person making 100 edits can outweigh 99 people making one edit each. On an earlier Wikipedia test, recent history won when each edit counted equally. A graph model won when each editor counted equally. Our framework reports both. <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/phase-1.md">See Phase 1</a>.</p></details>
+</section>
+<section id="framework"><span class="label">05 · The software we’re building</span><h2>A report card for every model</h2>
+<p>DynGraphEval is our open-source evaluation framework. Think of it as a set of exams that help us explain why a model got its score.</p>
+<p>Some exams already work on Wikipedia. The goal is to run them consistently across models and datasets and connect the results to the training experiments.</p>
+<table><thead><tr><th>Exam</th><th>What we ask</th></tr></thead><tbody>
+<tr><td>Return</td><td>Can it pick Earth over Mars if both are familiar?</td></tr>
+<tr><td>Discovery</td><td>Can it pick Jupiter over Saturn if both are unfamiliar?</td></tr>
+<tr><td>Decision</td><td>Can a separate predictor anticipate a return using only the past, before seeing the options?</td></tr>
+<tr><td>Preference</td><td>When both choices are wrong, does the model favor familiar pages?</td></tr>
+<tr><td>Time</td><td>How much does knowing elapsed time help on each exam?</td></tr>
+<tr><td>Training</td><td>Can a simple group adjustment reproduce a retrained model’s rankings?</td></tr>
+<tr><td>Reliability</td><td>Does our conclusion change with different rivals, users or random starts?</td></tr>
+</tbody></table>
+<div class="box mint"><h3>How we keep the exams fair</h3><p>Give every model the same questions and rivals. Hide simultaneous and future interactions. Compare against simple rules like “pick the last page.” Report who got excluded and how uncertain the results are. If the evidence is weak, leave the winner undecided.</p></div>
+<p>The reference test ranks every eligible page observed before the edit. A page never seen anywhere yet cannot be retrieved that way. We count those missing answers separately.</p>
+</section>
+<section id="research"><span class="label">06 · How this builds on earlier research</span><h2>What’s already been done?</h2>
+<p>Several parts of our original idea already appear in published studies or public preprints. Here’s what they taught us and how that changed our plan.</p>
+<details open><summary>Researchers already separate returns and discoveries.</summary><p><a href="https://arxiv.org/abs/1812.02646">RepeatNet</a> gives a recommender separate ways to handle familiar and new items. We can use that idea as a comparison if we later build a predictor with separate components.</p></details>
+<details open><summary>Changing the choices can change the winner.</summary><p><a href="https://arxiv.org/abs/2607.27861">Yu and Ha’s 2026 preprint</a> tests familiar and unfamiliar pairs and shows how conclusions about a time component can change when the list grows. This is why we need a full reference test.</p></details>
+<details open><summary>Others have changed training and adjusted scores.</summary><p><a href="https://ijcai.org/proceedings/2026/302">ATNSF</a> explores mixtures of historical and random rivals. The <a href="https://arxiv.org/abs/2610.04869">SNAM preprint</a> compares changing training with a correction based on activity. <a href="https://arxiv.org/abs/2007.07314">Logit adjustment research</a> also studies changes during and after training.</p></details>
+<div class="box peach"><small>Our proposed contribution</small><h3>When does a simple adjustment stop working?</h3><p>Keep every practice example identical. Change the penalty. Predict how an ideal model’s scores would shift. Then check where real models depart from that prediction, whether the ordering within each group changes, and whether elapsed time explains any of the difference.</p><p>We found no exact match in the papers we screened. That makes this a promising question, with novelty still to verify. <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/novelty-review.md">Read the evidence and reviewer objections</a>.</p></div>
+</section>
+<section id="cost"><span class="label">07 · Direction B · Supporting study</span><h2>Can we run the exams faster?</h2>
+<p>Imagine grading 1,000 exams. You could check every answer on 100 randomly chosen exams. Or you could skim all 1,000 and check a smaller random sample thoroughly to learn how far off the quick grades were.</p>
+<p>Our quick check compares the correct page with 32 recently active alternatives. We fully rank a random sample of edits and use the average difference to correct the quick estimate. A biased shortcut can help if its mistakes are predictable.</p>
+<div class="box"><small>Wikipedia pilot · Same expected scoring budget</small><h3>How far off was the estimated model gap?</h3><p class="note">One comparison of the two time-enabled models. Shorter bars mean smaller typical estimation errors.</p>
+<div class="row"><span>Random complete checks</span><strong>.00504</strong></div><div class="track" style="background:#edf0e9"><i style="width:100%;background:#788b89"></i></div>
+<div class="row"><span>Quick checks + correction</span><strong>.00234</strong></div><div class="track" style="background:#edf0e9"><i style="width:46.3%"></i></div>
+<p>About <strong>54% less estimation error</strong> in this comparison. The method helped in five of six comparisons and made one worse.</p></div>
+<p>We calculated these errors from saved predictions at about 10% of the full candidate-scoring budget. We still need to measure actual runtime, including setup. A cheaper exam must preserve our conclusions about time and training to be useful.</p>
+<details><summary>Where does the correction idea come from?</summary><p><a href="https://arxiv.org/abs/2311.01453">Prediction-powered inference</a> is one example of combining inexpensive estimates with better measurements. Our question is when recent activity makes the cheap check useful for temporal graphs. <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/catalog-pilot/README.md">See the pilot calculations</a>.</p></details>
+</section>
+<section id="path"><span class="label">08 · The roadmap</span><h2>Where are we now?</h2>
+<p>We’re in Phase 3. The next milestone is finding out whether the Wikipedia pattern holds in two very different settings.</p>
+<div class="box"><small>How often do people return?</small>
+<div class="row"><strong>Amazon Reviews</strong><span>0.17%</span></div><div class="track"><i style="width:.17%"></i></div>
+<div class="row"><strong>UCI messages</strong><span>62.73%</span></div><div class="track"><i style="width:62.73%"></i></div>
+<div class="row"><strong>Wikipedia edits</strong><span>90.82%</span></div><div class="track"><i style="width:90.82%"></i></div>
+<p class="note">Green shows the percentage of interactions with a previously encountered destination in the validation period, the practice period before final testing. Amazon records reviews, UCI records messages and Wikipedia records edits. Many other differences could affect the results.</p></div>
+<ol class="timeline">
+<li class="done"><small>Phase 1 · Completed on Wikipedia</small><h3>Explain why winners change</h3>We learned that giving each person an equal vote can change which method looks best.</li>
+<li class="done"><small>Phase 2 · Completed on Wikipedia</small><h3>Separate the skills</h3>We measured returns and discoveries separately and tested whether history could predict a return before seeing choices.</li>
+<li class="now"><small>Phase 3 · Current work</small><h3>Check whether the findings travel</h3>Verify the Amazon and UCI outputs. Rebuild the same tests on matching events. Compare graph models with simple rules. Repeat key checks with a second model architecture that stores a memory of past interactions.</li>
+<li><small>Phase 4 · Proposed</small><h3>Run the controlled training experiment</h3>Start with UCI. Change the penalty while holding practice examples fixed. Test whether adjusting scores works as well as retraining. Only add a learned switch between return and discovery if history predicts that choice reliably.</li>
+<li><small>Phase 5 · Proposed</small><h3>Try to disprove our conclusion</h3>Write down the rules before opening a fresh dataset. Check whether our main result survives, how much it costs and which users lose out.</li>
+</ol>
+<div class="box mint"><small>What we want to deliver</small><h3>A finding, a tool and a practical decision</h3><p>Explain when training changes which destinations a model can distinguish. Give researchers a repeatable way to measure it. Help them decide whether to adjust scores, retrain, or collect more evidence.</p></div>
+<details><summary>Read the full research documents</summary><p><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/roadmap.md">Dissertation roadmap</a><br><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/training-intervention.md">Experiment and decision rules</a><br><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/phase-3-research-guide.md">Phase 3 guide</a><br><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/research-direction.md">Efficiency study</a></p></details>
+</section></article></main>
+<footer class="top"><span>DynGraphEval · 22 December 2026</span><a href="#top">Back to top ↑</a></footer>
+<script>
+const byId=id=>document.getElementById(id);
+let bonus=0,swap=false;
+function draw(){
+ const items=[['Earth',8,false],['Jupiter',5+bonus,true],swap?['Mars',7,false]:['Saturn',6+bonus,true]].sort((a,b)=>b[1]-a[1]);
+ byId('choices').innerHTML=items.map(([name,score,fresh],i)=>'<li class="'+(fresh?'new':'old')+'"><span>'+(i+1)+'</span><strong>'+name+'</strong><em>'+(fresh?'Unfamiliar':'Familiar')+'</em><b>'+score+' pts</b></li>').join('');
+ byId('base').setAttribute('aria-pressed',bonus===0);
+ byId('boost').setAttribute('aria-pressed',bonus>0);
+ byId('toggle').innerText=swap?'Bring Saturn back':'Replace Saturn with Mars';
+ byId('toggle').removeAttribute('aria-pressed');
+ byId('result').textContent=bonus?(swap?'Jupiter wins! It was the only unfamiliar page. The bonus was enough.':'Saturn still beats Jupiter. Both got the bonus, so Jupiter only moves to second.'):'Earth wins. Jupiter, the right answer, comes last.';
+}
+byId('boost').onclick=()=>{bonus=10;draw()};
+byId('base').onclick=()=>{bonus=0;draw()};
+byId('toggle').onclick=()=>{swap=!swap;draw()};
+draw();
+const sections=[...document.querySelectorAll('section')];
+function highlight(){
+ const current=sections.filter(s=>s.getBoundingClientRect().top<innerHeight*.35).pop();
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',!!current && a.hash==='#'+current.id));
+}
+addEventListener('scroll',highlight,{passive:true});highlight();
+</script></body></html>

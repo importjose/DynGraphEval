@@ -363,3 +363,78 @@ includes neighbor sampling, device transfers and loss computation.
 Keep the submission checkout unchanged while old jobs are queued. Use a
 separate git worktree for profiling and link its .venv to the existing
 environment. The diagnostic does not release, replace or restart any jobs.
+
+### Wiki robustness experiments
+
+On the Mac holding the 12 original Wiki runs, run `make wiki-robustness`.
+No HPC, MLflow, or training is needed. The inputs are the existing local
+Wiki dataset, checkpoints, per-event evidence, and CPU score caches (including
+`data/overnight-cpu`). Set `LOCAL_DATA` to relocate that tree. The target reads
+SQLite in read-only mode and verifies cache identity, standard ranks, training
+masks, paired schedules and chronological histories. It stops on missing inputs.
+Progress appears by stage. Results go to `reports/wiki-robustness/full/index.html`
+and the tables alongside it. Use `make wiki-robustness-smoke` for 100 diagnostic
+events and 100 resamples in a separate smoke directory.
+
+Individual targets are `wiki-statistics` (original paired contrasts),
+`wiki-candidates` (lists, cache verification and baselines), `wiki-equal-size`,
+`wiki-mixed`, and `wiki-robustness-report` (render existing full results).
+The equal and mixed stages regenerate their own deterministic lists. Running
+the complete target builds lists just once. Run one target at a time.
+
+- Original scores use the original per-event ranks. For each online or frozen
+  comparison, standard is restricted to exactly the same events. The primary
+  contrast is the online minus standard change in (C−D)−(A−B) on first-time edits.
+- Controlled tests re-rank subsets of each original full-list CPU score
+  vector with the original tie rule. No model is rescored at a different batch
+  size. The online reconstruction audit checks for differences against the
+  independently evaluated historical lists. Official Wiki lists cover the
+  historical pool and all previously observed unfamiliar alternatives.
+- Equal-size compares K most recent distinct previously edited pages to
+  K uniformly sampled official negatives, K = 1, 2, 4, 8, 16, 32. The additional
+  prior_standard control restricts official negatives to previously observed
+  pages. The headline contrast is recent minus sampled standard in C−A at K=4.
+- Mixtures use K = 4, 8, 16, 32, with 0/25/50/75/100% familiar negatives.
+  Take the most recent familiar pages and draw the remaining pages uniformly
+  from previously observed pages the editor has never edited. The headline
+  estimate is C−A with two familiar and two unfamiliar negatives. All five
+  mixtures share the same events at a given K. Both controlled headline
+  comparisons use first-time edits. These choices are exploratory.
+- Sampling uses 20 fixed draws without replacement per event, nested by K
+  within each pool. All models share the same lists. Exclude simultaneous
+  positives. Average reciprocal ranks over draws, then average paired model
+  effects over three seeds. Pointwise 95% percentile intervals use 10,000
+  paired editor bootstrap samples conditional on fitted models and draws.
+  The common cohort keeps the events supporting K=32 at every K. Inspect
+  coverage before interpreting large K or narrow slices.
+- In `candidates.npz`, the official matrix stores page IDs. Other candidate
+  matrices store zero-based positions in that row, padded with −1. Draw seeds
+  and event identifiers accompany them. The two event score archives contain
+  model and baseline rows in settings.json order, with columns indexed by
+  the corresponding kN_event arrays. Use primary.csv, statistics.csv, equal.csv,
+  mixed.csv, replay_audit.csv and the coverage tables for analysis.
+
+### Wiki familiarity diagnostics
+
+After `make wiki-robustness`, run `make wiki-preference` to regenerate
+`reports/wiki-robustness/full/preference.csv`. Uses the four-alternative
+mixed cohort. Raw preference compares each of the last four distinct
+eligible familiar pages against 20 draws of four unfamiliar pages, all
+incorrect. Ties count half. Within each event, match each familiar page
+to its nearest unfamiliar page in log global prior edit count and log
+seconds since last global edit, with replacement. Each feature ratio must
+be within 1.25 or 2 in either direction. Average supported comparisons
+within event. Paired raw uses only familiar pages with a match.
+
+Adjusted A subtracts one constant from every familiar score (including
+a familiar target), per seed and held-out editor fold. The other four
+folds set this constant to mimic C's pooled raw preference. This is
+exploratory test-set cross-fitting, unsuitable for benchmark reporting.
+MRR rows count familiar alternatives among four. Gap and pointwise
+95% paired editor bootstrap limits describe C minus original A only.
+
+## Research continuity
+
+See the [Wikipedia findings](docs/WIKI_RESEARCH_FINDINGS.md) for results and limitations and the [dissertation research plan](docs/DISSERTATION_RESEARCH_PLAN.docx) for the five research phases.
+
+After `make wiki-robustness`, run `make wiki-matched-ac` for the first-time candidate removal analysis and `make wiki-preference` for the familiarity diagnostics.

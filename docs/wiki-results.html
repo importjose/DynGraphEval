@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Predicting the next Wikipedia edit · DynGraphEval</title>
+<style>
+:root{--ink:#172e30;--dim:#516664;--line:#d8dfd9;--paper:#f7f7f1;--teal:#00695f;--pale:#dcf2e9;--rust:#ac4824;--sand:#fce6d7;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.58 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(1080px,91%);margin:auto}
+nav,nav div,.row,.brand,footer,.legend{display:flex;align-items:center;justify-content:space-between;gap:18px}
+nav{padding:21px 0;border-bottom:1px solid var(--line);font-size:14px}
+.brand{font-weight:750;gap:10px;font-size:17px;letter-spacing:-.5px}
+a{color:inherit;text-underline-offset:4px}
+nav a{text-decoration:none}nav a:hover,summary:hover{text-decoration:underline}
+h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.041em;line-height:1.07}
+h1{text-wrap:balance;font-size:clamp(42px,6.1vw,76px);max-width:920px;margin:19px 0}
+h2{font-size:clamp(31px,4vw,47px);max-width:840px;margin:13px 0 18px}
+h3{font-size:19px;letter-spacing:-.03em;line-height:1.35}
+p{max-width:76ch;color:var(--dim)}strong{color:var(--ink)}
+header{padding:54px 0 40px}
+.kicker,.axis,small{font:600 12px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--teal)}
+.lead{font-size:clamp(18px,2vw,21px);max-width:74ch;line-height:1.5}
+.hero{margin-top:32px;background:#123936;color:white;padding:clamp(22px,4vw,42px);border-radius:19px}
+.hero p,.hero small{color:#c4ded6}.hero strong{color:white}.hero h3{font-size:23px}
+.hero .row{align-items:baseline;flex-wrap:wrap;gap:5px}
+.pair,.columns{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.pair{gap:0;margin:24px 0;border-block:1px solid #ffffff35;padding:22px 0}
+.pair>div+div{border-left:1px solid #ffffff35;padding-left:32px}
+.pair>div:first-child{padding-right:32px}
+.pair h3{font-size:18px}
+.pair p{font-size:14px}
+.track{display:grid;grid-template-columns:22px 1fr 64px;gap:10px;align-items:center;margin:12px 0;font:600 15px var(--mono)}
+.track i{background:#ffffff18;height:13px;border-radius:2px;overflow:hidden}
+.track i:before{content:"";display:block;height:100%;background:currentColor;width:var(--w)}
+.track b{text-align:right}.a{color:#92ecce}.c{color:#ffb791}
+.note,figcaption{font-size:14px;color:var(--dim);line-height:1.55}
+section{border-top:1px solid var(--line);padding:48px 0}
+.panel,details{background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,29px);margin-top:24px}
+.columns{margin-top:24px}.columns .panel{margin:0}
+.panel p,h3+p,details p{margin-top:10px}
+.tag{display:inline-grid;place-items:center;border-radius:7px;width:28px;height:28px;background:var(--pale);color:var(--teal);font:bold 15px var(--mono);vertical-align:middle}
+.warm{background:var(--sand);color:var(--rust)}
+.split{display:flex;overflow:hidden;border-radius:4px;height:18px;margin:18px 0 10px;background:#e49b72}
+.split i{width:89.23%;background:var(--teal)}
+.legend{font-size:14px;gap:8px;flex-wrap:wrap}
+.legend b:last-child{color:var(--rust)}
+figure{margin:0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:13px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--dim);font-size:13px;font-weight:600}
+tr:last-child td{border:0}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:3px}
+.win{font-weight:750;color:var(--teal);background:#e6f6ee}
+.scroll{overflow-x:auto;margin:12px 0}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;background:#edf0ec;border-radius:10px;padding:4px;width:fit-content}
+button{font-size:14px;line-height:1.4;font-family:inherit;font-weight:600;background:none;border:0;padding:10px 15px;border-radius:7px;cursor:pointer;color:var(--dim)}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d6814e;outline-offset:3px}
+.panel>.row{flex-wrap:wrap}
+.big{font:normal 42px/1.2 Georgia,serif;color:var(--teal);letter-spacing:-.035em;margin:9px 0}
+.callout{border-left:3px solid var(--teal);padding:3px 0 3px 18px;margin-top:22px}
+.bars{margin:24px 0;display:grid;gap:18px}
+.bar{display:grid;grid-template-columns:180px 1fr 82px;align-items:center;font-size:15px;gap:18px}
+.bar i{background:#eef1ed;border-radius:3px;overflow:hidden;height:20px}
+.bar i:before{content:"";display:block;width:var(--w);height:100%;background:var(--color,var(--teal))}
+.bar b{font:600 16px var(--mono);text-align:right}
+summary{cursor:pointer;font-weight:650;color:var(--teal)}details{padding:18px 22px}
+details[open] summary{margin-bottom:15px}
+.plot{display:grid;grid-template-columns:160px 1fr 214px;align-items:center;gap:12px;margin:18px 0;font-size:14px}
+.scale{height:32px;position:relative;background:linear-gradient(90deg,transparent calc(40% - .5px),#9daaa5 calc(40% - .5px),#9daaa5 calc(40% + .5px),transparent calc(40% + .5px)),#f4f6f2;border-radius:4px}
+.scale i,.scale b{position:absolute;top:50%;background:var(--teal);height:3px;transform:translateY(-50%);border-radius:3px}
+.scale b{width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px white}
+.cross i,.cross b{background:var(--rust)}
+.range{text-align:right;font:13px var(--mono)}
+.axis{color:var(--dim);font-size:11px;letter-spacing:.04em}
+footer{border-top:1px solid var(--line);padding:25px 0 45px;font-size:13px}
+@media(max-width:760px){
+nav div{display:none}.pair,.columns{grid-template-columns:1fr}.pair>div:first-child{padding:0 0 16px}.pair>div+div{padding:16px 0 0;border:0;border-top:1px solid #ffffff35}
+header,section{padding:32px 0}.bar{grid-template-columns:1fr 75px;gap:6px}.bar i{grid-row:2;grid-column:1 / 3}.plot{grid-template-columns:1fr auto;gap:7px}.scale{grid-row:2;grid-column:1 / 3}.range{font-size:11px}.plot.axis{display:none}
+.panel>.row{align-items:flex-start;gap:14px}.tabs button{padding:9px;font-size:13px}th,td{padding:10px 8px}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{body{background:white;font-size:11pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}nav div,button,footer a{display:none}main,nav,footer{width:100%}section,header{padding:20px 0}.hero,.panel,table,figure,details{break-inside:avoid}h1{text-wrap:balance;font-size:38pt}h2{font-size:26pt}th,td{padding:6px;font-size:10pt}.scroll{overflow:visible}}
+</style>
+</head>
+<body id="top">
+<nav aria-label="Report sections"><a class="brand" href="#top"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32"><path d="M5 19 14 5 27 13 20 27 5 19 27 13M14 5l6 22" fill="none" stroke="#00695f" stroke-width="1.8"/><g fill="#00695f"><circle cx="5" cy="19" r="4"/><circle cx="14" cy="5" r="4"/><circle cx="20" cy="27" r="4"/></g><circle fill="#cc663a" cx="27" cy="13" r="4"/></svg>DynGraphEval</a><div><a href="#design">Design</a><a href="#results">Results</a><a href="#time">Time</a><a href="#gaps">Inactivity</a><a href="#checks">Checks</a></div><small>tgbl-wiki</small></nav>
+<main>
+<header>
+<div class="kicker">Wikipedia · Temporal graph attention · 12 runs</div>
+<h1>Predicting the next Wikipedia edit</h1>
+<p class="lead">Which model wins depends on the competing pages. On Wikipedia, the model that ranked edits best overall lost its lead when a new page had to beat pages the editor already knew.</p>
+<div class="hero">
+<div class="row"><h3>Same 1,644 first-time edits, different winners</h3><small>929 editors · 3 seeds</small></div>
+<div class="pair">
+<div><h3>Benchmark alternatives</h3><p>The standard Wikipedia test lists</p>
+<div class="track a" style="--w:9.0146%"><span>A</span><i></i><b>0.0451</b></div>
+<div class="track c" style="--w:6.0525%"><span>C</span><i></i><b>0.0303</b></div>
+<strong class="a">A leads by 0.0148 MRR</strong></div>
+<div><h3>Familiar alternatives</h3><p>Pages the editor previously edited</p>
+<div class="track a" style="--w:80.3231%"><span>A</span><i></i><b>0.4016</b></div>
+<div class="track c" style="--w:94.3682%"><span>C</span><i></i><b>0.4718</b></div>
+<strong class="c">C leads by 0.0702 MRR</strong></div></div>
+<p class="note">Both models learn elapsed time. A trained against unfamiliar pages and C against familiar ones. Bars use the same 0–0.50 scale. Compare the models within each task because list sizes and page identities change between tasks.</p>
+</div>
+</header>
+<section id="design"><div class="kicker">01 &nbsp; / &nbsp; Study design</div>
+<h2>Two choices, four models</h2>
+<p>For every training example, TGAT learns to rank the page an editor actually edited above an alternative page. We varied how that alternative was chosen and whether the model could learn from elapsed time.</p>
+<div class="columns">
+<div class="panel"><h3>Training conditions</h3><table aria-label="Condition key"><thead><tr><th>Alternative</th><th>Time on</th><th>Time off</th></tr></thead><tbody>
+<tr><td>Unfamiliar</td><td><span class="tag">A</span></td><td><span class="tag">B</span></td></tr>
+<tr><td>Familiar</td><td><span class="tag warm">C</span></td><td><span class="tag warm">D</span></td></tr></tbody></table>
+<p class="note">Time off means the time encoder outputs zero. The model still sees earlier neighbors in chronological order.</p></div>
+<div class="panel"><h3>Most edits were to familiar pages</h3><div class="big">89.2%</div>
+<div class="split" role="img" aria-label="89.2 percent repeat edits and 10.8 percent first-time edits"><i></i></div>
+<div class="legend"><b>21,077 repeats</b><b>2,544 first-time</b></div>
+<p class="note">A first-time edit is the first observed interaction between that editor and page. An editor can contribute to both groups.</p></div>
+</div>
+<p class="callout"><strong>How to read MRR.</strong> The correct page earns 1 if ranked first, ½ if second, and ⅓ if third. Mean reciprocal rank averages those scores. Higher is better. A gain of 0.0702 MRR measures a change in rank. It cannot be read as a percentage of correct predictions.</p>
+</section>
+<section id="results"><div class="kicker">02 &nbsp; / &nbsp; Results by task</div>
+<h2>The overall score hides a reversal</h2>
+<p>A ranks highest on the full benchmark and on repeat edits. C ranks highest for first-time edits against familiar alternatives. This holds whether the editor’s history updates during testing or stays fixed at the start.</p>
+<div class="panel">
+<div class="row"><h3>Compare all four models</h3><div class="tabs" id="tasks" role="group" aria-label="Evaluation task">
+<button aria-pressed="true">Standard</button><button aria-pressed="false">Online</button><button aria-pressed="false">Frozen</button></div></div>
+<div aria-live="polite"><p id="taskText"></p><div class="scroll"><table aria-label="Mean MRR by edit type"><thead><tr><th>Edit type</th><th>Edits</th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody id="scores"></tbody></table></div></div>
+<figcaption>Green marks the highest mean MRR in each row. Each model’s score averages seeds 0, 1 and 2 equally.</figcaption>
+</div>
+<p class="callout"><strong>Why only 1,644 first-time edits?</strong> Of the 2,544 first-time edits, 900 had no prior editor history to supply alternatives. For the remaining 1,644, we can change the candidate list while keeping the actual edits fixed. The correct page is always supplied, so this measures ranking a given list rather than finding pages across Wikipedia.</p>
+</section>
+<section id="time"><div class="kicker">03 &nbsp; / &nbsp; The time encoder</div>
+<h2>Time helped more after training against familiar pages</h2>
+<p>Focus on the 1,644 first-time edits with online alternatives. We can isolate the effect of the time encoder by switching it on within each training strategy.</p>
+<div class="panel"><h3>MRR gained by turning on elapsed time</h3>
+<div class="bars"><div class="bar"><span>Unfamiliar · A − B</span><i style="--w:40.812%"></i><b>+0.0408</b></div><div class="bar"><span>Familiar · C − D</span><i style="--w:72.454%;--color:var(--rust)"></i><b>+0.0725</b></div></div>
+<div class="big">+0.0316 MRR</div>
+<p>That’s the extra benefit of time with familiar training alternatives. It was positive in <strong>all three seeds</strong>. The 95% editor bootstrap interval was +0.0181 to +0.0454.</p>
+<p class="note">The +0.0702 lead on the opening chart compares C with A. Here we also subtract the D versus B advantage to separate the part associated with enabling time. Calculations use unrounded scores.</p></div>
+<details><summary>See the paired differences for each seed</summary><div class="scroll"><table><thead><tr><th>MRR difference</th><th>Seed 0</th><th>Seed 1</th><th>Seed 2</th><th>Mean</th></tr></thead><tbody id="effects"></tbody></table></div></details>
+</section>
+<section id="gaps"><div class="kicker">04 &nbsp; / &nbsp; Editor inactivity</div>
+<h2>The largest extra benefit appeared after one day to a week away</h2>
+<p>We grouped each first-time edit by the time since that editor’s last edit on any page. The estimates rise and then fall. A longer break did not consistently predict a larger benefit.</p>
+<div class="panel">
+<div class="row"><h3>Extra benefit of time by gap</h3><div class="tabs" role="group" aria-label="Candidate weighting" id="mix"><button aria-pressed="true">Original</button><button aria-pressed="false">Equal mix</button></div></div>
+<p class="note">Dots show the estimated extra MRR. Lines show 95% intervals. Orange lines include zero. The vertical rule marks zero.</p>
+<div id="plot" aria-live="polite"></div>
+<p id="trend" class="callout"></p></div>
+</section>
+<section id="checks"><div class="kicker">05 &nbsp; / &nbsp; Candidate size</div>
+<h2>Could shorter lists explain the pattern?</h2>
+<p>Ranking a page against one alternative is generally easier than ranking it against thirteen. Editors returning after a long break typically had fewer alternatives. That makes a direct comparison across inactivity groups difficult.</p>
+<div class="panel"><h3>How the comparison changes</h3>
+<div class="scroll"><table><thead><tr><th>Time away</th><th>Edits</th><th>Median alternatives</th><th>Retained</th><th>Adjusted C − A</th></tr></thead><tbody id="counts"></tbody></table></div>
+<p>We kept lists with one to four incorrect pages, the counts with at least ten editors in every group. We gave each count a 25% weight within each group. This kept <strong>770 of 1,644 edits (46.8%)</strong> without changing any original rankings.</p></div>
+<p class="callout"><strong>What holds up?</strong> C still beats A on average in all four groups after adjustment. The evidence is weaker for the claim that longer inactivity increases the extra benefit of time. The longest versus shortest interval includes zero under both comparisons. The adjusted results describe short lists only.</p>
+</section>
+<section id="methods"><div class="kicker">06 &nbsp; / &nbsp; Study notes</div>
+<h2>How to interpret the evidence</h2>
+<p>These results describe the Wikipedia test set and the ranking tasks above. A practical implication is to report first-time and repeat edits separately, and choose alternatives that reflect the ranking problem the model will face.</p>
+<details><summary>All 12 runs and their standard test scores</summary><div class="scroll"><table><thead><tr><th>Model</th><th>Seed 0</th><th>Seed 1</th><th>Seed 2</th><th>Mean</th><th>Sample SD</th></tr></thead><tbody id="seeds"></tbody></table></div></details>
+<details><summary>Training, validation and scoring</summary><p>Each training run used the same 110,232-event stream. Only edits with both kinds of alternative available contributed to the training loss. Every event stayed in the history. Edits sharing a timestamp became visible together after that timestamp.</p><p>All conditions used the same validation sample. Seeds 0 and 1 used CPU validation. Seed 2 retained checkpoints selected with joint scoring on Apple’s MPS GPU backend. All reported test scores used the same CPU scoring implementation.</p></details>
+<details><summary>Uncertainty and limitations</summary><p>We first averaged paired differences across the three seeds. We then resampled editors 4,000 times, keeping each editor’s edits together. The reported intervals use the 2.5th and 97.5th percentiles. The adjusted comparison holds the target list-size mix fixed.</p><p>These are pointwise intervals for the fitted models. They do not capture all variation from retraining. Editors can share page histories, and the inactivity groups differ in more than list size. Treat those comparisons as exploratory.</p></details>
+</section>
+</main><footer><span>DynGraphEval &nbsp; / &nbsp; TGAT · tgbl-wiki · Three-seed study</span><a href="#top">Back to top ↑</a></footer>
+<script>
+const data={"tasks": [[["All eligible", 23621, 0.43987129808194037, 0.233428515511511, 0.2625056595303295, 0.04638850074343249], ["Repeat", 21077, 0.4877854298557985, 0.2596386737689245, 0.2904099441403383, 0.05100873255331497], ["First-time", 2544, 0.04290346970236372, 0.01627776645824845, 0.031319100283022226, 0.008109952843711497], ["First-time \u00b7 matched", 1644, 0.0450728152507135, 0.017738237831940718, 0.030262621398484478, 0.008468334297585764]], [["All eligible", 15525, 0.7687694070945207, 0.6588906522002832, 0.761752724239967, 0.625274437001242], ["Repeat", 13881, 0.8122533727532639, 0.6941946937323856, 0.7960885220255486, 0.6520274743393638], ["First-time", 1644, 0.40161555836636303, 0.3608034256144024, 0.47184079658684025, 0.39938702137437115]], [["All eligible", 15094, 0.776238308448784, 0.666245255394501, 0.769270847766588, 0.6352277773539375], ["Repeat", 13525, 0.8173753260916233, 0.6999763914094883, 0.800890862367334, 0.6608615609858648], ["First-time", 1569, 0.42163144827065974, 0.3754781332767407, 0.4967018882540595, 0.4142609681621483]]], "seeds": [["A", 0.4476729505681592, 0.4377364534536482, 0.4342044902240136, 0.43987129808194037, 0.0069834108572148735], ["B", 0.23569366360599972, 0.2413339502905173, 0.22325793263801597, 0.233428515511511, 0.009248447191872773], ["C", 0.2574241056237448, 0.2819317397087876, 0.24816113325845615, 0.2625056595303295, 0.01744935837172636], ["D", 0.05209258782673774, 0.036755723571486744, 0.05031719083207298, 0.04638850074343249, 0.008389326889294245]], "effects": [["A-B", 0.031770342039668664, 0.045379233558071, 0.045286822658142434, 0.040812132751960696], ["C-D", 0.07389059624774419, 0.07607564218500706, 0.06739508720465581, 0.07245377521246903], ["C-A", 0.08302659500781306, 0.06186120984440929, 0.06578790980920912, 0.07022523822047716], ["D-B", 0.04090634079973754, 0.031164801217473226, 0.04367964526269574, 0.038583595759968836], ["Extra benefit", 0.042120254208075525, 0.030696408626936067, 0.02210826454651338, 0.031641642460508324]], "intervals": [[[0.008648744531563144, -0.016611015994491166, 0.03350929839824045], [0.024077944179144023, 0.0002194736394279449, 0.04968733015090368], [0.053789803474888556, 0.0270714752991608, 0.08076297184424856], [0.036966389273009895, 0.0052350527525989, 0.0676117403947843], [0.02831764474144675, -0.011685200445598206, 0.06806547930151188]], [[-0.009837404368654365, -0.07097502879518812, 0.05142374613133212], [0.00010827359617681988, -0.050135335846938925, 0.046088187034214106], [0.04782499143361668, 0.006885466365885635, 0.08986956134941335], [0.03685192966259508, -0.010694328462742816, 0.08361593292717674], [0.046689334031249446, -0.029212204578974093, 0.12095014408496965]]], "counts": [[413, 13, 109, 0.06561159373659374], [414, 9, 119, 0.05435521206690561], [492, 4, 250, 0.11012627203113386], [325, 1, 292, 0.11322591931350721]]};
+const el=id=>document.getElementById(id), num=x=>x.toLocaleString('en-US'), fmt=x=>x.toFixed(4), sign=x=>(x>=0?'+':'−')+fmt(Math.abs(x));
+function tableRow(name,values){return '<tr><th scope="row">'+name+'</th>'+values.map(x=>'<td>'+x+'</td>').join('')+'</tr>'}
+function controls(id,update){
+ const btns=el(id).querySelectorAll('button');
+ btns.forEach((b,i)=>b.onclick=()=>{btns.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update(i)});
+ update(0);
+}
+controls('tasks',i=>{
+ el('taskText').textContent=['The benchmark supplies the alternative pages for each edit. The last row uses the exact edits shown in the opening comparison.','Online history updates after each timestamp. An alternative must be a different page this editor has already edited.','Frozen history uses only pages the editor had edited before testing began. First-time and repeat labels still use the history up to each edit.'][i];
+ el('scores').innerHTML=data.tasks[i].map(([name,n,...scores])=>'<tr><th scope="row">'+name+'</th><td>'+num(n)+'</td>'+scores.map(x=>'<td class="'+(x===Math.max(...scores)?'win':'')+'">'+fmt(x)+'</td>').join('')+'</tr>').join('');
+});
+const gaps=['Under 1 hour','1 hr to <1 day','1 day to <1 week','1 week or more'];
+controls('mix',i=>{
+ const sets=data.intervals[i], [mean,low,high]=sets[4], pos=x=>40+500*x;
+ el('plot').innerHTML='<div class="plot axis"><span>Time away</span><span>−0.08 &nbsp; to &nbsp; +0.12 MRR</span><span class="range">Estimate [95% interval]</span></div>'+sets.slice(0,4).map(([m,l,h],j)=>'<div class="plot"><span>'+gaps[j].replace('<','&lt;')+'</span><div class="scale '+(l<=0?'cross':'')+'"><i style="left:'+pos(l)+'%;width:'+500*(h-l)+'%"></i><b style="left:'+pos(m)+'%"></b></div><span class="range">'+sign(m)+' ['+sign(l)+', '+sign(h)+']</span></div>').join('');
+ el('trend').textContent=(i?'Equal mix of list sizes, 770 edits. ':'Original lists, 1,644 edits. ')+'Longest minus shortest gap: '+sign(mean)+' MRR (95% interval '+sign(low)+' to '+sign(high)+'). The range includes zero.';
+});
+el('effects').innerHTML=data.effects.map(([name,...vals])=>tableRow(name,vals.map(sign))).join('');
+el('seeds').innerHTML=data.seeds.map(([name,...vals])=>tableRow(name,vals.map(fmt))).join('');
+el('counts').innerHTML=data.counts.map(([n,median,kept,score],i)=>tableRow(gaps[i].replace('<','&lt;'),[n,median,kept,sign(score)])).join('');
+</script></body></html>

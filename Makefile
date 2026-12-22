@@ -30,6 +30,8 @@ help:
 	  'make review-preflight  Check ID mapping, official negatives and day bands' \
 	  'make review-smoke CONDITION=A DEVICE=hybrid  Run one bounded Reviews job' \
 	  'make review-audit Download and audit Amazon Reviews without training' \
+	  'make wiki-robustness  Run all Wiki robustness checks from saved CPU scores' \
+	  'make wiki-robustness-smoke  Exercise each check on 100 edits' \
 	  'make analysis     Rebuild the 12-run report, CSVs and figures' \
 	  'make overnight    Test saved seed 2 models on CPU, two at a time' \
 	  'make compare-training   Compare three CPU and MPS epochs with CPU test scoring' \
@@ -320,3 +322,24 @@ review-profile:
 		--output="$(HPC_DATA_DIR)/benchmarks/profile-%j.out" \
 		--error="$(HPC_DATA_DIR)/benchmarks/profile-%j.err" \
 		hpc/slurm/profile_review.sh "$(HPC_DATA_DIR)"
+
+WIKI_ROBUSTNESS_OUT ?= reports/wiki-robustness
+.PHONY: wiki-robustness wiki-robustness-smoke wiki-statistics wiki-candidates wiki-equal-size wiki-mixed wiki-robustness-report
+wiki-robustness: WIKI_STAGE = all
+wiki-robustness-smoke: WIKI_STAGE = smoke
+wiki-statistics: WIKI_STAGE = statistics
+wiki-candidates: WIKI_STAGE = candidates
+wiki-equal-size: WIKI_STAGE = equal
+wiki-mixed: WIKI_STAGE = mixed
+wiki-robustness wiki-robustness-smoke wiki-statistics wiki-candidates wiki-equal-size wiki-mixed: | $(PYTHON)
+	@OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OMP_NUM_THREADS=1 $(PYTHON) -u -m scripts.wiki_robustness $(WIKI_STAGE) --data "$(LOCAL_DATA)" --out "$(WIKI_ROBUSTNESS_OUT)"
+wiki-robustness-report: | $(PYTHON)
+	@$(PYTHON) -m scripts.wiki_robustness_report "$(WIKI_ROBUSTNESS_OUT)/full"
+
+.PHONY: wiki-preference
+wiki-preference: | $(PYTHON)
+	@$(PYTHON) -m scripts.wiki_preference --data "$(LOCAL_DATA)" --out "$(WIKI_ROBUSTNESS_OUT)/full"
+
+.PHONY: wiki-matched-ac
+wiki-matched-ac: | $(PYTHON)
+	@$(PYTHON) -m scripts.wiki_matched_ac --data "$(LOCAL_DATA)" --out "$(WIKI_ROBUSTNESS_OUT)/full"

@@ -2,7 +2,8 @@
 
 Markdown files are the canonical research and protocol documentation.
 
-- [Dissertation direction](dissertation/research-direction.md) proposes the overall research question, validation plan and next decision. [Wikipedia pilot](dissertation/catalog-pilot/README.md) records the exploratory evidence.
+- [Dissertation roadmap](dissertation/roadmap.md) sets the proposed learning questions and next decision. See the [training intervention](dissertation/training-intervention.md) and [novelty review](dissertation/novelty-review.md).
+- [Evaluation efficiency](dissertation/research-direction.md) is the supporting study. Its [Wikipedia pilot](dissertation/catalog-pilot/README.md) uses the same archived runs.
 - [Phase 3 guide](dissertation/phase-3-research-guide.md) preserves the agreed comparisons.
 - `TIME_ENCODING_PAPER_PLAN.md` controls execution order for the time-encoding paper.
 - `PHASE1_AUDIT.md` records audit findings and gates.

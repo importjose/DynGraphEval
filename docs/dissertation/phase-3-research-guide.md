@@ -1,6 +1,6 @@
 # Phase 3 research guide | Can the choices change which model wins?
 
-[Issue 17](https://github.com/importjose/DynGraphEval/issues/17) · [Original comparison plan and UCI amendment](phase-3-plan.md) · [Interim evidence](phase-3.md) · [UCI jobs](uci-jobs.md)
+[Project roadmap](roadmap.md) · [Issue 17](https://github.com/importjose/DynGraphEval/issues/17) · [Original comparison plan and UCI amendment](phase-3-plan.md) · [Interim evidence](phase-3.md) · [UCI jobs](uci-jobs.md)
 
 **Our goal is to explain what a ranking score rewards.** When someone interacts again, can the model pick the right person, product or page? A high score might come from a much simpler trick. We want to measure how far that trick gets us and when it fails.
 

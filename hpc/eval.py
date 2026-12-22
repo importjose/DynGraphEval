@@ -473,7 +473,9 @@ def main():
             training_manifest["training_protocol"] = {
                 "batch_construction": "canonical_timestamp_group_batches",
                 "training_target_events_per_batch": 200,
-                "validation_target_events_per_batch": 2,
+                "validation_target_events_per_batch": (
+                    200 if args.dataset == "tgbl-comment" and args.model in ("tgat", "tgat_no_enc")
+                    else 2),
                 "validation_reduction": "event_weighted_mean",
                 "equal_timestamp_groups_split": False,
                 "persistent_memory": args.model.startswith("tgn"),

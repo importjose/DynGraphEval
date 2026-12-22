@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-# Resource selection, output paths and account are set by submit_review.sh.
+# Shared TGAT worker for submit_review.sh and scripts.submit_comment.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?}"
-export TGAT_STUDY_CONDITION=$1 SEED=$2 DATA_DIR=$3 DATASET=tgbl-review
+mode=${6:-review}
+case "$mode" in
+    review) DATASET=tgbl-review ;;
+    comment-pilot|comment-full) DATASET=tgbl-comment ;;
+    *) exit 2 ;;
+esac
+export TGAT_STUDY_CONDITION=$1 SEED=$2 DATA_DIR=$3 DATASET
 case $1 in
     A|C) model=tgat ;;
     B|D) model=tgat_no_enc ;;
@@ -20,6 +26,10 @@ export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}" OPENBLAS_NUM_THREADS=1
 unset MAX_TRAIN_EVENTS MAX_VAL_EVENTS MAX_TEST_EVENTS TGAT_SCHEDULE_PATH MLFLOW_RUN_ID
 unset DYNGRAPHEVAL_MAX_TRAIN_EVENTS DYNGRAPHEVAL_MAX_VAL_EVENTS TGAT_RECOVER_FROM
 unset TGAT_TEST_CACHE ZERO_TIME_ENCODER CONSTANT_TIME_INPUT MLFLOW_EXPERIMENT_ID
+if [[ $mode == comment-pilot ]]; then
+    export EPOCHS=1 PATIENCE=1 MAX_TRAIN_EVENTS=100000 MAX_VAL_EVENTS=1000 MAX_TEST_EVENTS=1000
+    export DYNGRAPHEVAL_MAX_TRAIN_EVENTS=$MAX_TRAIN_EVENTS DYNGRAPHEVAL_MAX_VAL_EVENTS=$MAX_VAL_EVENTS
+fi
 source hpc/slurm/_common.sh
 run="$DATA_DIR/runs/$DATASET/$model/seed$SEED/${SLURM_JOB_ID:?}"
 mkdir -p "$(dirname "$run")"
@@ -58,7 +68,16 @@ scratch=$(mktemp -d "${SLURM_TMPDIR:-/tmp}/dge-review-XXXXXXXX")
 JOB_REPO_DIR="$scratch/trainer"
 NEG_CACHE_DIR="$scratch/negative-cache"
 mkdir "$NEG_CACHE_DIR"
-export MLFLOW_TRACKING_URI="sqlite:///$run/mlflow.db" MLFLOW_EXPERIMENT_NAME=dyngrapheval-review
+export MLFLOW_TRACKING_URI="sqlite:///$run/mlflow.db" MLFLOW_EXPERIMENT_NAME=dyngrapheval-$mode
+if [[ $mode == comment-* ]]; then
+    echo "$mode" > "$run/mode"
+    echo "$1$2" > "$run/comment_cell"
+    if [[ $mode == comment-pilot ]]; then
+        exec 9>"$DATASETS_DIR/tgbl_comment/.pilot.lock"
+        flock -n 9 || { echo "Another Comment pilot is active" >&2; exit 1; }
+    fi
+    echo "Starting $mode, job $JOB_ID, $TGAT_STUDY_CONDITION$SEED"
+fi
 phase=train
 echo "$phase" > "$run/status"
 hpc_train "$model"
@@ -67,4 +86,9 @@ echo "$phase" > "$run/status"
 hpc_eval "$model"
 phase=export
 echo "$phase" > "$run/status"
-"$PYTHON" scripts/review_tracking.py export "$run"
+if [[ $mode == review ]]; then
+    "$PYTHON" scripts/review_tracking.py export "$run"
+else
+    "$PYTHON" -c 'import sys; from pathlib import Path; from scripts.submit_comment import verify; verify(Path(sys.argv[1]), *sys.argv[2:])' \
+        "$run" "$1$2" "${mode#comment-}"
+fi

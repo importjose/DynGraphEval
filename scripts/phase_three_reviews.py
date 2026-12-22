@@ -116,6 +116,23 @@ def main():
     cuts = {k: threshold(y[train:test], p[:n]) for k, p in preds.items()}
     scores = {k: p[n:] for k, p in preds.items()}
     evaluate(u[test:], x[test:, 2] > 0, y[test:], scores, cuts)
+    # Post-hoc review sensitivity. Keep fitted predictions and threshold fixed.
+    first = stream.groupby(["u", "i"], sort=False).ts.transform("min").to_numpy()
+    require(np.array_equal(first < t, y), "First-occurrence labels disagree")
+    unique = ~stream.iloc[test:].duplicated(["u", "i", "ts"]).to_numpy()
+    flagged = scores["logistic"] >= cuts["logistic"]
+    checks = []
+    for label, mask in [("all", np.ones(len(unique), bool)), ("one_per_pair_day", unique)]:
+        target = y[test:][mask]
+        pred = scores["logistic"][mask]
+        hit = flagged[mask] & target
+        checks.append(dict(cohort=label, events=mask.sum(), repeats=target.sum(),
+                           formed_in_test=(target & (first[test:][mask] >= t[test])).sum(),
+                           flagged=flagged[mask].sum(), hits=hit.sum(),
+                           users_found=len(np.unique(u[test:][mask][hit])),
+                           AP=average_precision_score(target, pred),
+                           brier_gap=np.mean((target-pred)**2-(target-scores["train"][mask])**2)))
+    pd.DataFrame(checks).to_csv(OUT / "review_check.csv", index=False)
     uncertainty(u[test:], y[test:], scores).to_csv(OUT / "decision_intervals.csv", index=False)
 
 

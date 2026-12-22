@@ -84,3 +84,13 @@ make test
 ```
 
 The compressed member SHA256 values are `d1ec907333cb1568c1d04027335befea8b455e8c573b5cad8363c1718953bd56` (Coin) and `ec7deaf88274d5c0aa2ba275ebdd7120a9ed46f2c327620700e69645d7a63ba2` (Comment).
+
+## Separate simulated review · 22 December 2026
+
+An independent Codex AI reviewer examined [revision 54adb1f](https://github.com/importjose/DynGraphEval/commit/54adb1f9f01dcba76808e3fa9d475a6efb6ceb27). This review covers the interim evidence only. The reviewer independently reconstructed the six Amazon predictors using cumulative user-day counts through the previous day, defined repeats by first user-product timestamp and refit the model. The validation threshold, average precision, Brier error and 20 true positives reproduced.
+
+**Could duplicate records inflate detection?** We reran the [Amazon check](phase-3/review_check.csv) holding predictions, histories and cutoff fixed. Keeping one test row per user, product and day left 720,634 events, 1,188 repeats and 19 correct among 1,387 flags. Average precision fell from .004740 to .004604. The original 20 correct flags covered 13 distinct users, and all 13 remained. The model still missed most repeats. This sensitivity check does not address duplicates in training. First-timestamp labels agreed on every event. Of 519 repeat events whose pair first appeared during test, 508 qualified for online ranking.
+
+**Do self-interactions explain Comment's repeat rate?** The reviewer counted repeated self-interactions separately. We [recomputed directed pair labels](../../scripts/phase_three_comment_check.py) from first timestamps and matched the original totals. [Removing self-interactions](phase-3/comment_check.csv) reduced validation recurrence from 18.21% to 17.11% and test recurrence from 17.66% to 16.61%. Retain Comment for the third dataset. Run `.venv/bin/python -m scripts.phase_three_comment_check` after the coverage audit to reproduce this check.
+
+No material discrepancy remained in these checks. The replacement runs, candidate rescoring, architecture comparisons and final Phase 3 review remain open.

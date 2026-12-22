@@ -136,7 +136,10 @@ def main(dataset="comment"):
         require_pilot(root, dataset)
     if uci:
         from scripts.submit_uci import prepare
+        from scripts.run_space import check_space
+        check_space(root, "uci-" + args.mode, len(cells))
         prepare(root)
+        check_space(root, "uci-" + args.mode, len(cells))
     elif not pilot:
         for name in ("ml_tgbl-comment.pkl", "ml_tgbl-comment_edge.pkl"):
             if not (cache/name).is_file() or not (cache/name).stat().st_size:

@@ -82,6 +82,9 @@ if [[ $mode != review ]]; then
     fi
     echo "Starting $mode, job $JOB_ID, $TGAT_STUDY_CONDITION$SEED"
 fi
+if [[ $mode == review || $mode == uci-* ]]; then
+    "$PYTHON" scripts/run_space.py "$DATA_DIR" "$mode" 1
+fi
 phase=train
 echo "$phase" > "$run/status"
 hpc_train "$model"

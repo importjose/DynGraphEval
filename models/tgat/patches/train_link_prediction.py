@@ -95,6 +95,9 @@ def _save_resume_checkpoint(saved_models_dir, prefix, epoch, model, optimizer,
                               "torch": torch.get_rng_state()}
     torch.save(payload, path + ".tmp")
     os.replace(path + ".tmp", path)
+    if os.environ.get("DGE_REVIEW_HPC") == "1":
+        from recency_training import prune_resume_checkpoints
+        prune_resume_checkpoints(saved_models_dir, prefix, epoch)
     print(f"  [ckpt] Resume checkpoint saved → {os.path.basename(path)}", flush=True)
 
 
@@ -482,7 +485,7 @@ if __name__ == "__main__":
                     if timer:
                         timer.mark("schedule")
                 train_losses, train_metrics = [], []
-                train_idx_data_loader_tqdm = tqdm(train_idx_data_loader, ncols=120)
+                train_idx_data_loader_tqdm = tqdm(train_idx_data_loader, ncols=120, disable=os.getenv("DGE_REVIEW_HPC") == "1")
 
                 for batch_idx, train_data_indices in enumerate(train_idx_data_loader_tqdm):
                     train_data_indices = train_data_indices.numpy()

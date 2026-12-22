@@ -15,6 +15,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ControlledTrainingTests(unittest.TestCase):
+    def test_rotate_only_numbered_snapshots(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sys, "path", [str(ROOT / "models"), *sys.path]), patch.dict(sys.modules):
+            rotate = runpy.run_path(str(ROOT / "models/recency_training.py"))["prune_resume_checkpoints"]
+            folder = Path(tmp)
+            keep = {"run0_link_tgbl-uci_TGAT_seed0.pkl", "run1_resume_epoch0.pkl",
+                    "run0_resume_epoch11.pkl.tmp", "run0_resume_epoch9.pkl", "run0_resume_epoch10.pkl"}
+            for name in keep | {"run0_resume_epoch1.pkl", "run0_resume_epoch8.pkl"}:
+                (folder/name).write_bytes(b"saved")
+            rotate(folder, "run0", 10)
+            self.assertEqual({p.name for p in folder.iterdir()}, keep)
+
     def test_isolated_trainers_preserve_history_and_skip_empty_batches(self):
         hashes = []
         for variant in ("tgat", "tgat_no_enc"):

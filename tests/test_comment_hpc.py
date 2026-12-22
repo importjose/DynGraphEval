@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+from types import SimpleNamespace
 from pathlib import Path
 import subprocess
 import sys
@@ -90,7 +91,15 @@ class CommentTests(unittest.TestCase):
             launcher.require_pilot(self.root)
             verify.assert_called_once_with(run, "A0", "pilot", "comment")
 
-    def test_uci_routing(self):
+    def test_low_space_blocks_uci(self):
+        with patch("scripts.run_space.shutil.disk_usage") as usage, patch("scripts.submit_uci.prepare"):
+            usage.return_value.free = 4 * 1024**3
+            with self.assertRaisesRegex(SystemExit, "Insufficient output storage"):
+                self.launch("full", "--submit", dataset="uci")
+            self.assertFalse(any("--parsable" in call for call in self.calls))
+
+    @patch("scripts.run_space.shutil.disk_usage", return_value=SimpleNamespace(free=10 * 1024**3))
+    def test_uci_routing(self, usage):
         with patch("scripts.submit_uci.prepare") as prepare:
             self.launch("pilot", "--submit", dataset="uci")
             self.assertIn("--mem=32G", self.calls[-1])

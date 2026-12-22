@@ -53,7 +53,7 @@ def evaluate_model_link_prediction(dataset_name: str, model_name: str, model: nn
             # stateless inference only, leaving model updates unchanged.
             from utils.review_roles import validation_chunks
             evaluate_idx_data_loader = validation_chunks(evaluate_idx_data_loader, size=2)
-        evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120)
+        evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120, disable=os.getenv("DGE_REVIEW_HPC") == "1")
 
         for batch_idx, evaluate_data_indices in enumerate(evaluate_idx_data_loader_tqdm):
             evaluate_data_indices = evaluate_data_indices.numpy()
@@ -225,7 +225,7 @@ def evaluate_sNet_link_prediction(model: nn.Module, dtype: str, eval_metric_name
 
     with torch.no_grad():
         evaluate_losses, evaluate_metrics = [], []
-        evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120)
+        evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120, disable=os.getenv("DGE_REVIEW_HPC") == "1")
 
         for batch_idx, evaluate_data_indices in enumerate(evaluate_idx_data_loader_tqdm):
             evaluate_data_indices = evaluate_data_indices.numpy()

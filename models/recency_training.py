@@ -195,3 +195,16 @@ class StageTimer:
     def report(self, steps):
         times = " ".join(f"{name}={seconds:.3f}s" for name, seconds in self.totals.items())
         print(f"[profile] steps={steps} {times}", flush=True)
+
+
+def prune_resume_checkpoints(directory, prefix, epoch):
+    """Only rotate this run's numbered snapshots after a successful save."""
+    stem = f"{prefix}_resume_epoch"
+    snapshots = []
+    for path in Path(directory).iterdir():
+        number = path.stem[len(stem):]
+        if (path.name.startswith(stem) and path.suffix == ".pkl"
+                and number.isdecimal() and int(number) <= epoch and path.is_file()):
+            snapshots.append((int(number), path))
+    for _, path in sorted(snapshots)[:-2]:
+        path.unlink()

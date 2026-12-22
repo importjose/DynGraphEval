@@ -104,7 +104,8 @@ hpc_train() {
         echo "[local] $LOG_FILE"
         exec >>"$LOG_FILE" 2>&1
     elif [[ ${DGE_REVIEW_HPC:-} == 1 ]]; then
-        exec > >(tee -a "$LOG_FILE") 2> >(tee -a "$RUN_DIR/error.log" >&2)
+        echo "Detailed logs: $LOG_FILE and $RUN_DIR/error.log"
+        exec >>"$LOG_FILE" 2>>"$RUN_DIR/error.log"
     else
         exec > >(tee -a "$LOG_FILE") 2>&1
     fi

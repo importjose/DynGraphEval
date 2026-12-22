@@ -38,11 +38,19 @@ class ReviewSubmission(unittest.TestCase):
             file.write_text("#!/bin/bash\n" + body)
             file.chmod(0o755)
 
-    def submit(self, **env):
-        return subprocess.run(["bash", "hpc/slurm/submit_review.sh"], cwd=self.root,
+    def submit(self, *cells, **env):
+        return subprocess.run(["bash", "hpc/slurm/submit_review.sh", *cells], cwd=self.root,
                               capture_output=True, text=True, env=dict(
                                   PATH=f"{self.root}:/usr/bin:/bin", DATA_DIR=str(self.root),
                                   REVIEW_ACCOUNT="test", **env))
+
+    def test_selective_retry(self):
+        for cells in [("A0", "A0"), ("A3",)]:
+            self.assertNotEqual(self.submit(*cells).returncode, 0)
+        result = self.submit("A0", "B0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = next(self.root.rglob("jobs.tsv")).read_text().splitlines()
+        self.assertEqual([row.split()[:2] for row in rows[1:]], [["A", "0"], ["B", "0"]])
 
     def test_grid(self):
         result = self.submit(SBATCH_DEPENDENCY="afterany:10", SBATCH_WAIT="1")

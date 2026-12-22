@@ -3,6 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${DATA_DIR:?Set HPC_DATA_DIR to a shared absolute path}"
 [[ $DATA_DIR == /* ]] || exit 2
+cells=("$@")
+if (( ! $# )); then cells=(A0 B0 C0 D0 A1 B1 C1 D1 A2 B2 C2 D2); fi
+seen=" "
+for cell in "${cells[@]}"; do
+    if [[ ! $cell =~ ^[ABCD][012]$ || $seen == *" $cell "* ]]; then
+        echo "Expected distinct cells A0 through D2, got $cell" >&2
+        exit 2
+    fi
+    seen+="$cell "
+done
 partition=${REVIEW_PARTITION:-longq7-eng}
 gpu=${REVIEW_GPU:-a100}
 account=${REVIEW_ACCOUNT:-}
@@ -45,22 +55,22 @@ for file in edgelist_v2.csv val_ns_v2.pkl test_ns_v2.pkl; do
     path="$DATA_DIR/datasets/tgbl_review/tgbl-review_$file"
     [[ -s $path ]] || { echo "Missing $path" >&2; exit 1; }
 done
-df -h "$DATA_DIR"
+.venv/bin/python scripts/run_space.py "$DATA_DIR" review "${#cells[@]}"
 printf 'condition\tseed\tjob_id\tstdout\tstderr\trun_dir\n' > "$batch/jobs.tsv"
-for seed in 0 1 2; do
-    for condition in A B C D; do
-        name=review-$condition$seed
-        echo "Submitting $name"
-        response=$(sbatch --parsable "${args[@]}" --job-name="$name" \
-            "$script" "$condition" "$seed" "$DATA_DIR" "$gpu" "$revision") || {
-            echo "Stopped at $name. Check $batch/jobs.tsv before resubmitting." >&2; exit 1;
-        }
-        job=${response%%;*}
-        [[ $job =~ ^[0-9]+$ ]] || { echo "Unexpected Slurm response: $response" >&2; exit 1; }
-        model=tgat
-        case $condition in B|D) model=tgat_no_enc ;; esac
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$condition" "$seed" "$job" "$batch/$name-$job.out" \
-            "$batch/$name-$job.err" "$DATA_DIR/runs/tgbl-review/$model/seed$seed/$job" | tee -a "$batch/jobs.tsv"
-    done
+for cell in "${cells[@]}"; do
+    condition=${cell:0:1}
+    seed=${cell:1}
+    name=review-$condition$seed
+    echo "Submitting $name"
+    response=$(sbatch --parsable "${args[@]}" --job-name="$name" \
+        "$script" "$condition" "$seed" "$DATA_DIR" "$gpu" "$revision") || {
+        echo "Stopped at $name. Check $batch/jobs.tsv before resubmitting." >&2; exit 1;
+    }
+    job=${response%%;*}
+    [[ $job =~ ^[0-9]+$ ]] || { echo "Unexpected Slurm response: $response" >&2; exit 1; }
+    model=tgat
+    case $condition in B|D) model=tgat_no_enc ;; esac
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$condition" "$seed" "$job" "$batch/$name-$job.out" \
+        "$batch/$name-$job.err" "$DATA_DIR/runs/tgbl-review/$model/seed$seed/$job" | tee -a "$batch/jobs.tsv"
 done
-echo "Slurm accepted all 12 independent jobs. Receipt: $batch/jobs.tsv"
+echo "Slurm accepted ${#cells[@]} independent jobs. Receipt: $batch/jobs.tsv"

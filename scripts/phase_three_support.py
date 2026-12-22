@@ -70,7 +70,7 @@ def support(u, v, t, start, stop):
             global_seen.add(v[i])
 
 
-def main(datasets=("review", "wiki", "coin", "comment")):
+def main(datasets=("review", "wiki", "coin", "comment", "uci")):
     OUT.mkdir(parents=True, exist_ok=True)
     output = OUT / "support.csv"
     results = []

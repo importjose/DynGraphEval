@@ -59,6 +59,7 @@ def set_random_seed(seed: int = 0, deterministic_alg=False):
 def get_neg_sample_per_edge_dict():
     return {
         'tgbl-wiki': 999,
+        'tgbl-uci': 1000,
         'tgbl-review': 100,
         'tgbl-coin': 20,
         'tgbl-comment': 20,

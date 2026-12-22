@@ -192,7 +192,7 @@ if __name__ == "__main__":
 
     # Use a small val batch size for large datasets to avoid OOM:
     # each batch of B edges is scored against B*999 negatives simultaneously.
-    if args.dataset_name in ("tgbl-wiki", "tgbl-review"):
+    if args.dataset_name in ("tgbl-wiki", "tgbl-review", "tgbl-uci"):
         _val_bs = VAL_BATCH_SIZE
     else:
         _val_bs = args.batch_size

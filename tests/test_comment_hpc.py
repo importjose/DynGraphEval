@@ -22,7 +22,7 @@ class CommentTests(unittest.TestCase):
             (cache / name).write_text("fixture")
         self.calls = []
 
-    def launch(self, *args, fail=0):
+    def launch(self, *args, fail=0, dataset="comment"):
         def execute(cmd, **kwargs):
             if cmd[0] == "git":
                 return "revision"
@@ -36,7 +36,7 @@ class CommentTests(unittest.TestCase):
                 patch.object(subprocess, "run", side_effect=execute), \
                 patch.object(subprocess, "check_output", side_effect=execute), \
                 patch.object(launcher, "stage"), patch.object(launcher, "require_pilot"):
-            launcher.main()
+            launcher.main(dataset)
 
     def test_plan_and_single_pilot(self):
         self.launch("full")
@@ -88,4 +88,25 @@ class CommentTests(unittest.TestCase):
         (run/"status").write_text("COMPLETE")
         with patch.object(launcher, "verify") as verify:
             launcher.require_pilot(self.root)
-            verify.assert_called_once_with(run, "A0", "pilot")
+            verify.assert_called_once_with(run, "A0", "pilot", "comment")
+
+    def test_uci_routing(self):
+        with patch("scripts.submit_uci.prepare") as prepare:
+            self.launch("pilot", "--submit", dataset="uci")
+            self.assertIn("--mem=32G", self.calls[-1])
+            self.assertEqual(self.calls[-1][-1], "uci-pilot")
+            self.calls.clear()
+            self.launch("full", "--submit", dataset="uci")
+            self.assertEqual(prepare.call_count, 2)
+            self.assertEqual(len(self.calls[2:]), 12)
+            self.assertTrue(all(c[-1] == "uci-full" for c in self.calls[2:]))
+            receipt, = self.root.glob("submissions/uci-full-*/jobs.tsv")
+            self.assertIn("/tgbl-uci/tgat/seed0/", receipt.read_text())
+
+    def test_comment_cannot_unlock_uci(self):
+        run = self.root / "runs/tgbl-comment/tgat/seed0/101"
+        run.mkdir(parents=True)
+        (run/"mode").write_text("comment-pilot")
+        (run/"status").write_text("COMPLETE")
+        with self.assertRaisesRegex(ValueError, "No successful"):
+            launcher.require_pilot(self.root, "uci")

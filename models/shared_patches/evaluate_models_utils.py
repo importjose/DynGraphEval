@@ -48,6 +48,11 @@ def evaluate_model_link_prediction(dataset_name: str, model_name: str, model: nn
             # pieces without changing timestamps, optimizer updates or history.
             from utils.review_roles import validation_chunks
             evaluate_idx_data_loader = validation_chunks(evaluate_idx_data_loader)
+        if dataset_name == "tgbl-uci" and model_name == "TGAT":
+            # 1,000 alternatives per event. Select intact timestamps, then chunk
+            # stateless inference only, leaving model updates unchanged.
+            from utils.review_roles import validation_chunks
+            evaluate_idx_data_loader = validation_chunks(evaluate_idx_data_loader, size=2)
         evaluate_idx_data_loader_tqdm = tqdm(evaluate_idx_data_loader, ncols=120)
 
         for batch_idx, evaluate_data_indices in enumerate(evaluate_idx_data_loader_tqdm):

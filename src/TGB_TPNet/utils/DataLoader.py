@@ -123,6 +123,7 @@ def convert_discrete_time_to_second(df: pd.DataFrame, granularity):
 
 
 data_num_nodes_map = {
+    "tgbl-uci": 3212,
     "tgbl-wiki": 9227,
     "tgbl-review":651226,
     # "tgbl-review": 352637,
@@ -135,6 +136,7 @@ data_num_nodes_map = {
 }
 
 data_num_edges_map = {
+    "tgbl-uci": 59835,
     "tgbl-wiki": 157474,
     "tgbl-review": 4873540,
     "tgbl-coin": 22809486,
@@ -190,8 +192,13 @@ def get_link_prediction_data(dataset_name: str, logger: logging.Logger, review_r
         # Gaps in the product namespace are legal official negatives.
         num_nodes = offset + max_product + 1
 
-    assert src_node_ids.min() == 0 or dst_node_ids.min(
-    ) == 0, "Node index should start from 0!"
+    if dataset_name == "tgbl-uci":
+        # Preserve sparse, role-separated TGB keys, including negative-only IDs.
+        num_nodes = int(max(src_node_ids.max(), dst_node_ids.max())) + 1
+        # The fifth CSV field is the event index, not a message feature.
+        edge_raw_features = np.zeros((num_edges, 1), dtype=np.float64)
+    else:
+        assert min(src_node_ids.min(), dst_node_ids.min()) == 0, "Node index should start from 0!"
     assert edge_ids.min() == 0 or edge_ids.min(
     ) == 1, "Edge index should start from 0 or 1!"
     # we notice that the edge id on the datasets (except for tgbl-wiki) starts from 1, so we manually minus the edge ids by 1

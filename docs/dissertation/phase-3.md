@@ -29,7 +29,7 @@ The [evaluator](../../evaluate/evaluator.py) groups scores by whether the pair e
 
 Recency beats personal frequency on both native streams. Against popularity the Reviews gap is uncertain [−.005, .050], including when restricted to 4–9 alternatives [−.073, .035]. Daily grouping weakens the Wikipedia frequency contrast. We retained the original test rows and withheld all same-day history, changing both labels and eligibility. This sensitivity check cannot isolate timestamp precision alone.
 
-Run `.venv/bin/python -m scripts.phase_three` and `make test` with local processed TGB streams and the 12 selected run directories. Missing metrics remain blank. Pending work includes replacement verification, strict event comparisons, Comment training, TGN, controlled lists and separate review.
+Run `.venv/bin/python -m scripts.phase_three` and `make test` with local processed TGB streams and the 12 selected run directories. Missing metrics remain blank. Pending work includes replacement verification, strict event comparisons, UCI training, TGN, controlled lists and separate review.
 
 ## Can a history-only predictor identify rare Amazon returns?
 
@@ -58,10 +58,13 @@ At the 1.433% probability cutoff the model flagged 1,399 events. Only 20 were re
 |---|---:|---:|---:|
 |Reviews|0.17%|0.17%|1,133 / 574,527|
 |Comment|18.21%|17.66%|1,128,744 / 5,149,485|
+|UCI|62.73%|71.29%|5,994 / 2,182|
 |Coin|86.20%|87.86%|2,288,052 / 283,290|
 |Wikipedia|90.82%|89.23%|7,369 / 874|
 
-**Select tgbl-comment.** Coin passed the literal intermediate-rate screen, but its validation share was only 4.62 percentage points below Wikipedia. We extended screening to Comment for better separation. This choice was made using validation recurrence and coverage before new candidate-dataset model comparisons. Both candidates exceed 100 events and 30 sources per outcome. Comment remains discovery-heavy. Its 44,314,507 events warrant a resource pilot before full training. Minimum timestamp increments are one raw unit on Comment, Coin and Wikipedia versus 86,400 on Reviews.
+**Use tgbl-uci as the third dataset.** It falls between Reviews and Wikipedia on validation recurrence and has 59,835 events. See the [launch guide](uci-jobs.md) and [prospective amendment](https://github.com/importjose/DynGraphEval/issues/17#issuecomment-7964778812).
+
+**Original selection, superseded.** Coin passed the literal intermediate-rate screen, but its validation share was only 4.62 percentage points below Wikipedia. We extended screening to Comment for better separation. This choice was made using validation recurrence and coverage before new candidate-dataset model comparisons. Both candidates exceed 100 events and 30 sources per outcome. Comment remains discovery-heavy. Its 44,314,507 events warrant a resource pilot before full training. Minimum timestamp increments are one raw unit on Comment, Coin and Wikipedia versus 86,400 on Reviews.
 
 ## What can be reused?
 
@@ -71,13 +74,14 @@ For TGN, first pilot one validation slice with intact timestamp groups. Check st
 
 ### Reproduce the additional checks
 
-Use the Phase 2 environment and the original Reviews metadata snapshot. The following downloads only the compressed edge members from the public TGB archives. The [screening script](../../scripts/phase_three_support.py) checks lengths and CRCs and expands CSVs under ignored data/phase3. No remote negative lists are needed.
+Use the Phase 2 environment and the original Reviews metadata snapshot. The following downloads only the compressed edge members from the public TGB archives. The [screening script](../../scripts/phase_three_support.py) checks lengths and CRCs and expands CSVs under ignored data/phase3. UCI uses the official package.
 
 ```sh
 mkdir -p data/phase3
 base=https://object-arbutus.alliancecan.ca/swift/v1/14c95234f6cd4a21a47deafe20cce2a7/tgb
 curl -fL -r 0-743037069 "$base/tgbl-coin-v2.zip" -o data/phase3/coin.member
 curl -fL -r 0-552068963 "$base/tgbl-comment.zip" -o data/phase3/comment.member
+DATA_DIR="$PWD/data" bash hpc/prefetch.sh tgbl-uci
 .venv/bin/python -m scripts.phase_three_support
 .venv/bin/python -m scripts.phase_three_reviews
 make test
@@ -91,6 +95,6 @@ An independent Codex AI reviewer examined [revision 54adb1f](https://github.com/
 
 **Could duplicate records inflate detection?** We reran the [Amazon check](phase-3/review_check.csv) holding predictions, histories and cutoff fixed. Keeping one test row per user, product and day left 720,634 events, 1,188 repeats and 19 correct among 1,387 flags. Average precision fell from .004740 to .004604. The original 20 correct flags covered 13 distinct users, and all 13 remained. The model still missed most repeats. This sensitivity check does not address duplicates in training. First-timestamp labels agreed on every event. Of 519 repeat events whose pair first appeared during test, 508 qualified for online ranking.
 
-**Do self-interactions explain Comment's repeat rate?** The reviewer counted repeated self-interactions separately. We [recomputed directed pair labels](../../scripts/phase_three_comment_check.py) from first timestamps and matched the original totals. [Removing self-interactions](phase-3/comment_check.csv) reduced validation recurrence from 18.21% to 17.11% and test recurrence from 17.66% to 16.61%. Retain Comment for the third dataset. Run `.venv/bin/python -m scripts.phase_three_comment_check` after the coverage audit to reproduce this check.
+**Do self-interactions explain Comment's repeat rate?** The reviewer counted repeated self-interactions separately. We [recomputed directed pair labels](../../scripts/phase_three_comment_check.py) from first timestamps and matched the original totals. [Removing self-interactions](phase-3/comment_check.csv) reduced validation recurrence from 18.21% to 17.11% and test recurrence from 17.66% to 16.61%. This supported the original Comment selection. Run `.venv/bin/python -m scripts.phase_three_comment_check` after the coverage audit to reproduce this check.
 
 No material discrepancy remained in these checks. The replacement runs, candidate rescoring, architecture comparisons and final Phase 3 review remain open.

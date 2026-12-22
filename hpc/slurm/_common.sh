@@ -164,6 +164,9 @@ hpc_eval() {
     if [[ ( "$JOB_ID" == local-full-*-* || "$JOB_ID" == local-mps-*-* || "$JOB_ID" == local-hybrid-*-* ) && -n "${TGAT_TEST_CACHE:-}" ]]; then
         EVAL_EXTRA_ARGS+=(--score-cache "$TGAT_TEST_CACHE")
     fi
+    if [[ $DATASET == tgbl-uci && ${mode:-} == uci-full ]]; then
+        EVAL_EXTRA_ARGS+=(--score-cache "$RUN_DIR/scores.sqlite")
+    fi
     if [[ -n "${MAX_TEST_EVENTS:-}" ]]; then
         EVAL_EXTRA_ARGS+=(--max_test_events "$MAX_TEST_EVENTS")
     fi

@@ -22,6 +22,7 @@ def get_link_prediction_args(is_evaluation: bool = False):
         default="tgbl-wiki",
         choices=[
             "tgbl-wiki",
+            "tgbl-uci",
             "tgbl-review",
             "tgbl-coin",
             "tgbl-comment",

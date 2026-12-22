@@ -170,6 +170,9 @@ def main():
     from tgb.linkproppred.dataset_pyg import PyGLinkPropPredDataset
     dataset_obj = PyGLinkPropPredDataset(name=args.dataset, root=tgb_root(datasets_dir))
     data       = dataset_obj.get_TemporalData()
+    if args.dataset == "tgbl-uci":
+        # Match training. The CSV idx column must never enter the model.
+        data.msg = torch.zeros((len(data), 1), dtype=torch.float32)
     review_roles = args.dataset == "tgbl-review" and args.model in ("tgat", "tgat_no_enc")
     if review_roles:
         from src.TGB_TPNet.utils.review_roles import ReviewEvaluation

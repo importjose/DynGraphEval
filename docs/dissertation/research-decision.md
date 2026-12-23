@@ -4,6 +4,8 @@
 
 Make this the primary question. Measure whether explicit elapsed time alters the effect as a secondary question. Use the evaluation framework to answer both. This decision takes precedence over exploratory project plans. The [technical protocol](training-intervention.md) specifies implementation and inference.
 
+[Option A literature review and proposed mechanism test](representation-review.md) separates recoverable pair recency from reliance on it. This secondary test uses the same training runs.
+
 ## Why this question is worth asking
 
 Alex has edited Earth and Mars. Jupiter and Saturn are new to Alex. A preference for new pages can move both Jupiter and Saturn ahead of Earth and Mars. Giving both new pages the same bonus cannot move Jupiter ahead of Saturn. Reversing their order tells us something else changed. We then ask whether these changes help put the correct page first.

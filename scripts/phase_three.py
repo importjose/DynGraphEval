@@ -18,7 +18,7 @@ def review_runs():
     root = DATA / "runs/tgbl-review"
     rows = []
     identities = set()
-    for j, job in enumerate([5015623, 5015624, *range(5016127, 5016137)]):
+    for j, job in enumerate([5019596, 5019597, *range(5016127, 5016137)]):
         seed, idx = divmod(j, 4)
         model = "tgat_no_enc" if idx % 2 else "tgat"
         folder = root / model / f"seed{seed}" / str(job)

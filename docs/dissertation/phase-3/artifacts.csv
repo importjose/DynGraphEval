@@ -1,4 +1,8 @@
 run,job,file,present,bytes,records,sha256,score_cache_reported
+A0,5019596,checkpoint.pkl,False,1104674.0,,7e31b65ac21bc78cf92a146b9d9338b5a286f40f4a74b8af3ffe2aa15be004ae,False
+A0,5019596,metrics.per_event.jsonl,False,,1457838.0,3b2d0853bcb1a956cdc36d3b06304b8a3579b78d5acc5e4645d02467a4e0c3ef,False
+B0,5019597,checkpoint.pkl,False,1104674.0,,6256331b646348e315e9d4a3502aa89e6db2ae0d5fdf662100011b2f36f81833,False
+B0,5019597,metrics.per_event.jsonl,False,,1457838.0,18842ca47e9429702152dac0053b579fab1436460e309f3c0f4f79439ef52c7f,False
 C0,5016127,checkpoint.pkl,False,1104674.0,,8bc9f4be951202eff8e7fde5bb7282d8cca476d71cc1040645ec1274326b953b,False
 C0,5016127,metrics.per_event.jsonl,False,,1457838.0,da9547e4f705dabdcef2eeac1da9d7ad6666c30fe0a2a1c8d3781ca9afd932dd,False
 D0,5016128,checkpoint.pkl,False,1104674.0,,617220e4c0147d6e0c5e57ac39e389471cdc04cc3703f5b87542a7d50a676498,False

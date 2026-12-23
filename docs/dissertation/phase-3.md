@@ -1,17 +1,31 @@
-# Phase 3 · Interim Wikipedia and Amazon results
+# Phase 3 · Amazon, Wikipedia and UCI
 
-22 December 2026 · [Comparison plan](phase-3-plan.md) recorded in bb4717c before inspecting Reviews scores. [Issue 17](https://github.com/importjose/DynGraphEval/issues/17) remains open.
+23 December 2026 · [Comparison plan](phase-3-plan.md) recorded in bb4717c before inspecting Reviews scores. [Issue 17](https://github.com/importjose/DynGraphEval/issues/17) remains open.
 
 ## Does changing the alternatives still change the winner?
 
-Yes for both available TGAT pairs, provisionally. These are reported event-weighted mean reciprocal ranks on the same nominal online-eligible population (686,754 of 728,919 Reviews test events). [Run inventory, metrics and file hashes](phase-3/reviews.csv) include frozen histories and B/D controls. Higher is better.
+On first interactions, A wins with the official choices and C wins when every rival is familiar. This happens on Amazon, [Wikipedia](../WIKI_RESEARCH_FINDINGS.md) and [UCI](phase-3/uci/README.md). A trained against unfamiliar rivals and C against familiar rivals. Both use time encoding.
 
-|Seed|A official matched|C official matched|A familiar online|C familiar online|
-|---|---:|---:|---:|---:|
-|1|.0416|.0207|.3668|.4823|
-|2|.0417|.0205|.3658|.4817|
+### Amazon · 23 December
 
-A trained against unfamiliar alternatives and C against familiar ones. Compare methods within each protocol. Official and familiar lists differ in length and composition. These aggregate files cannot establish which model finds the right page among unfamiliar choices. Ten successful runs share the processed data fingerprint and training mask. Slurm accounting confirmed both original jobs 5015623 and 5015624 timed out after 24 hours. Their transferred manifests still say running. Replacement jobs were reported running and remain unverified. We lack event-level pairing, intervals and the third A/C seed.
+All 12 [run summaries](phase-3/reviews.csv) agree with reconstructed scores, including replacements 5019596 and 5019597. We compare the same 686,754 eligible events out of 728,919 test reviews. Higher mean reciprocal rank means the correct product ranks closer to first. Each event counts equally and scores average three seeds.
+
+|Review type|Choices|A|C|C minus A (95% interval)|
+|---|---|---:|---:|---:|
+|First, 685,560|Official|.0423|.0202|−.0220 [−.0221, −.0220]|
+|First|Familiar rivals|.3728|.4812|+.1085 [.1074, .1095]|
+|Repeat, 1,194|Official|.0449|.0180|−.0269 [−.0278, −.0259]|
+|Repeat|Familiar rivals|.3337|.3575|+.0238 [.0036, .0436]|
+
+[Paired results](phase-3/review-paired.csv) include equal-user estimates and individual seeds. Pointwise intervals resample users together across conditions 10,000 times, holding trained models fixed. C lost to A in one seed on repeats with familiar rivals. Ranking products by most recent interaction scored .392 there, beating both averages.
+
+Across **all** official reviews, enabling time encoding helped with unfamiliar training rivals (A .0421 vs B .0380) and hurt with familiar training rivals (C .0202 vs D .0233) in every seed. This is evidence that the training choices matter when measuring the benefit of time encoding.
+
+For a first review, choosing the only unfamiliar product would score perfectly against familiar rivals. List lengths also vary. Next, rescore the same events with fixed-size lists, varying the mix of familiar and unfamiliar rivals and including an all-unfamiliar test. This directly tests whether C can pick the right new product among several new products.
+
+With the ten earlier summaries in place, run `.venv/bin/python -m scripts.fetch_review` from the repo with Athene access, then `.venv/bin/python -m scripts.review_paired` with local processed data. Compact archive SHA-256 was `8a40d66b07ac799cd9c907726d996be6421302f0d8558d5a7cf1196e0ee09df3`.
+
+## Background checks · 22 December (historical)
 
 ## What does a return mean?
 
@@ -29,7 +43,7 @@ The [evaluator](../../evaluate/evaluator.py) groups scores by whether the pair e
 
 Recency beats personal frequency on both native streams. Against popularity the Reviews gap is uncertain [−.005, .050], including when restricted to 4–9 alternatives [−.073, .035]. Daily grouping weakens the Wikipedia frequency contrast. We retained the original test rows and withheld all same-day history, changing both labels and eligibility. This sensitivity check cannot isolate timestamp precision alone.
 
-Run `.venv/bin/python -m scripts.phase_three` and `make test` with local processed TGB streams and the 12 selected run directories. Missing metrics remain blank. Pending work includes replacement verification, strict event comparisons, UCI training, TGN, controlled lists and separate review.
+The original summary can be reproduced with `.venv/bin/python -m scripts.phase_three` and `make test`. See the update above for paired results.
 
 ## Can a history-only predictor identify rare Amazon returns?
 
@@ -68,7 +82,7 @@ At the 1.433% probability cutoff the model flagged 1,399 events. Only 20 were re
 
 ## What can be reused?
 
-[Inventory](phase-3/artifacts.csv) checks local metrics against manifest hashes. The checkpoint and per-event identifiers agree across metadata for all ten completed runs. Neither payload was included in the compact transfer, so their contents remain unverified. Each run reports 1,457,838 records across frozen and online evaluations. [Evaluation](../../hpc/eval.py) writes ranks and lists, and the [launcher](../../hpc/slurm/_common.sh) did not enable per-candidate score caching for these runs. Original ranks can support relabeling after retrieval. New five-way and combined lists need checkpoint rescoring. The four A/C checkpoints for seeds 1 and 2 total only 4,418,696 bytes according to manifests. Verify hashes before use. Keep A0 and B0 replacements separate from the timed-out originals.
+[Inventory](phase-3/artifacts.csv) covers all 12 runs. Compact ranks support relabeling. Checkpoints and dense candidate scores were excluded from the transfer. Verify checkpoint hashes before rescoring new candidate lists.
 
 For TGN, first pilot one validation slice with intact timestamp groups. Check state updates, shared training masks, sampler policies, seed and event alignment against TGAT before scaling. This screen does not establish architecture replication.
 
@@ -97,4 +111,4 @@ An independent Codex AI reviewer examined [revision 54adb1f](https://github.com/
 
 **Do self-interactions explain Comment's repeat rate?** The reviewer counted repeated self-interactions separately. We [recomputed directed pair labels](../../scripts/phase_three_comment_check.py) from first timestamps and matched the original totals. [Removing self-interactions](phase-3/comment_check.csv) reduced validation recurrence from 18.21% to 17.11% and test recurrence from 17.66% to 16.61%. This supported the original Comment selection. Run `.venv/bin/python -m scripts.phase_three_comment_check` after the coverage audit to reproduce this check.
 
-No material discrepancy remained in these checks. The replacement runs, candidate rescoring, architecture comparisons and final Phase 3 review remain open.
+No material discrepancy remained in the December 22 checks. The December 23 update supersedes the pending replacement status. Controlled rescoring, architecture comparisons and final review remain open.

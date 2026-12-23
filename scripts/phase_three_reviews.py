@@ -38,7 +38,7 @@ def threshold(y, p):
     return cut[np.flatnonzero(f[:-1] == f[:-1].max())[-1]]
 
 
-def evaluate(users, warm, y, predictions, cuts):
+def evaluate(users, warm, y, predictions, cuts, out=OUT):
     metrics, bins = [], []
     for cohort, mask in [("all", np.ones(len(y), bool)), ("prior", warm)]:
         target = y[mask]
@@ -64,7 +64,7 @@ def evaluate(users, warm, y, predictions, cuts):
                                          predicted=np.average(p[idx], weights=w[idx]),
                                          observed=np.average(target[idx], weights=w[idx])))
     for file, rows in [("decision", metrics), ("calibration", bins)]:
-        pd.DataFrame(rows).to_csv(OUT / (file+".csv"), index=False, float_format="%.10g")
+        pd.DataFrame(rows).to_csv(out / (file+".csv"), index=False, float_format="%.10g")
 
 
 def uncertainty(users, y, predictions, repetitions=10000):

@@ -62,9 +62,9 @@ def references(name):
 
 
 @torch.inference_mode()
-def replay(name,model,paths,stream,n):
+def replay(name,model,paths,stream,n,output=None):
     if GPU:
-        ref = pd.read_csv(ROOT/(name+'-replay.csv'),float_precision='round_trip')
+        ref = pd.read_csv(ROOT/(name+'-replay.csv'))
         refs = ref.pivot(index='event',columns='cell',values='saved')
         idx = refs.index.to_numpy()
     else:
@@ -86,7 +86,7 @@ def replay(name,model,paths,stream,n):
             pos,neg = model._score_query(u[j]+1,v[j]+1,float(t[j]),pool)
             rows.append((key,i,refs[key][i],rr(compare(pos,neg))))
     df = pd.DataFrame(rows,columns=['cell','event','saved','local'])
-    df.to_csv(ROOT/(name+('-gpu.csv' if GPU else '-replay.csv')),index=False)
+    df.to_csv(output or ROOT/(name+('-gpu.csv' if GPU else '-replay.csv')),index=False)
     errors = df[~np.isclose(df.saved,df.local,rtol=0,atol=1e-10)]
     print(name,len(errors),'mismatches of',len(df),errors.head(),flush=True)
     require(errors.empty,'Investigate replay differences')

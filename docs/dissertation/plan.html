@@ -1,0 +1,281 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What does a dynamic GNN learn to use? · DynGraphEval</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:#f6f6f1;color:#183235;font:17px/1.65 -apple-system,BlinkMacSystemFont,Arial,sans-serif}a{color:#006e66;text-underline-offset:3px}strong{color:#122e32}main{max-width:1180px;margin:auto;display:grid;grid-template-columns:234px minmax(0,1fr);gap:52px;padding:36px 32px 90px}aside{position:sticky;top:26px;align-self:start;max-height:95vh;overflow:auto}nav{margin:22px 0}nav a{display:flex;gap:11px;text-decoration:none;color:#3e5656;padding:9px 10px;border-radius:7px;font-size:14px}nav b{font:12px/23px monospace;color:#51746f}nav a.active,nav a:hover{background:#daeee6;color:#00594f}button{cursor:pointer;background:white;border:1px solid #b6cec7;border-radius:7px;padding:10px 15px;color:#07574f;font-weight:650}button:hover{background:#d8f6eb}.eyebrow{font:700 11px/1.5 ui-monospace,monospace;letter-spacing:1.65px;color:#007064}.logo{font-weight:750;font-size:21px;letter-spacing:-.7px}.logo span{color:#007769}article{min-width:0}header{padding:42px;background:#103a3b;color:#e2f1eb;border-radius:18px}header strong{color:#fff}header .eyebrow{color:#98e1c3}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.034em}h1{font-size:clamp(38px,5.5vw,65px);margin:20px 0;max-width:660px;color:white}header p{max-width:680px}header p:last-of-type{padding-top:18px;border-top:1px solid #49716f}h2{font-size:clamp(30px,4vw,42px);margin:10px 0 24px}section{background:#fff;border:1px solid #dee5df;border-radius:15px;padding:38px 42px;margin:22px 0}section p{max-width:73ch}li{padding-left:4px;margin-bottom:14px}li::marker{color:#007369;font-weight:bold}ul,ol{padding-left:23px}.scroll{overflow:auto;margin:22px 0}table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:12px;vertical-align:top;border-bottom:1px solid #d9e5df}th{background:#e3f1eb;color:#154d48;font-size:14px}td:first-child{font-weight:600}tr:nth-child(even){background:#f7faf8}#demo{background:#f5f4e9;padding:22px;border-radius:12px}#demo p{margin:12px 0 3px}.row,.timeline{display:flex;justify-content:space-between;gap:12px;align-items:center}.timeline{margin-top:17px}.timeline div{flex:1;background:#fff;padding:13px;border-radius:8px;font-size:13px;color:#516463}.timeline div:nth-child(2){background:#d5efe3}.timeline strong{display:block;font-size:21px}small{font-size:14px;color:#486461}#todo{list-style:none;padding:0}#todo li{border-bottom:1px solid #dae7e3;padding:9px 0;margin:0}label{cursor:pointer;display:flex;gap:12px}input{flex:none;accent-color:#046d61;width:18px;height:18px;margin-top:5px}#progress{color:#06655c;font-size:14px;font-weight:650}.stages{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}.stages a{color:#def5ea;text-decoration:none;padding:5px 11px;border:1px solid #64918c;border-radius:20px;font-size:13px}.stages a:first-child{background:#c4eedc;color:#143834}
+@media(max-width:900px){main{display:block;padding:14px}aside{position:static;max-height:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;overflow:visible}aside .eyebrow{display:none}nav{order:3;display:flex;width:100%;overflow:auto;margin:10px 0 15px}nav a{white-space:nowrap}section,header{padding:24px}table{min-width:490px}body{font-size:16px}.timeline div{padding:7px}.timeline strong{font-size:16px}.timeline{gap:5px}#demo{padding:11px}#demo button{padding:7px;font-size:12px}.row{flex-wrap:wrap}}
+@media print{main{display:block;padding:0}aside,button,.stages{display:none}section,header{border:none;margin:0;padding:14px 0}*{background:white!important;color:#111!important}body{font:11pt/1.4 Arial}h1{font-size:32pt}h2{font-size:20pt}td,th{font-size:10pt;padding:6px}tr,li,#demo{break-inside:avoid}h2,.eyebrow{break-after:avoid}.scroll{overflow:visible}}
+</style><main><aside><div><div class="logo">DynGraph<span>Eval</span></div><div class="eyebrow">DISSERTATION / V1</div></div><nav><a href="#s1"><b>01</b>Alice’s story</a><a href="#s2"><b>02</b>Evidence so far</a><a href="#s3"><b>03</b>Five questions</a><a href="#s4"><b>04</b>Validate the test</a><a href="#s5"><b>05</b>Train the models</a><a href="#s6"><b>06</b>Measure behavior</a><a href="#s7"><b>07</b>Evidence rules</a><a href="#s8"><b>08</b>When to finish</a><a href="#s9"><b>09</b>Adversarial review</a><a href="#s10"><b>10</b>Prior research</a></nav><button onclick="window.print()">Print / Save PDF</button></aside><article>
+<header><div class="eyebrow">RESEARCH PLAN &nbsp; / &nbsp; PROPOSED</div><h1>What does a dynamic GNN learn to use?</h1><p>If we show a model the same examples but change which mistakes cost more, does it change how it ranks people, what it remembers about them, or how it uses that information?</p>
+<p><strong>End goal.</strong> Produce a tested explanation of when a change in training affects ranking, whether recent contact helps explain it, and where our evidence stops. Deliver a reproducible evaluation framework and a dissertation chapter that reports positive, negative and inconclusive results.</p>
+<div class="stages"><a href="#s4">Next · Synthetic controls</a><a href="#s5">18 UCI fits</a><a href="#s8">Conditional replication</a></div></header><section id="s1"><div class="eyebrow">SECTION 01 / 10</div><h2>Start with Alice</h2><p>Alice messaged Bob yesterday and Charlie today. Both are familiar contacts. We ask the model who she will message next. Charlie is more recent, but either person could be the right answer.</p><div id="demo"><div class="row"><span class="eyebrow">TRY THE HISTORY SWAP</span><button id="swap">Swap contacts ⇄</button></div>
+<div class="timeline" aria-live="polite"><div>Yesterday<strong id="old">Bob</strong></div><div>Today<strong id="new">Charlie</strong></div><div>Next score<strong>?</strong></div></div>
+<p id="note">Charlie is more recent. Bob and Charlie are both familiar.</p><small>This illustration changes the history. The experiment measures whether the model’s scores follow it.</small></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What we test</th>
+<th>What a failure means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Can it see the difference?</td>
+<td>Does the model receive distinguishable histories when we swap who was contacted last?</td>
+<td>The input or architecture may hide the difference.</td>
+</tr>
+<tr>
+<td>Can we read it back?</td>
+<td>Can a separate predictor identify the most recent contact from the model’s stored numbers?</td>
+<td>This particular predictor could not recover it.</td>
+</tr>
+<tr>
+<td>Does it use the difference?</td>
+<td>Does the original model change its preference when we reverse the order of those contacts?</td>
+<td>The tested change had no detectable effect on this decision.</td>
+</tr>
+<tr>
+<td>Did training cause a change?</td>
+<td>Do those answers differ when the same mistakes carry different costs?</td>
+<td>The training effect may be small or our estimate may be too uncertain.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A <strong>dynamic graph</strong> records connections over time. A <strong>graph neural network (GNN)</strong> turns that history into numbers called embeddings. Its encoder creates those numbers. Its scoring head uses them to rank candidates. A probe is a separate predictor trained to read a specific fact from frozen embeddings. A successful probe cannot tell us on its own what the original head used.</p>
+<p>A <strong>return</strong> means the user interacted with that destination before. A <strong>discovery</strong> is their first recorded interaction with it. Familiarity describes the recorded history. A person's real-world knowledge is unknown.</p>
+</section><section id="s2"><div class="eyebrow">SECTION 02 / 10</div><h2>What we already know</h2><p><strong>Completed evidence.</strong> We tested the same ten-choice question with five competitors swapped. Model A practiced against unfamiliar alternatives. Model C practiced against familiar ones. Both used the same model family, TGAT, with elapsed-time information.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Dataset</th>
+<th style="text-align:right">New choices only, A / C</th>
+<th style="text-align:right">Five new and five familiar, A / C</th>
+<th style="text-align:right">Change in the gap (C minus A)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wikipedia</td>
+<td style="text-align:right">.496 / .395</td>
+<td style="text-align:right">.376 / .390</td>
+<td style="text-align:right">+.114</td>
+</tr>
+<tr>
+<td>UCI messages</td>
+<td style="text-align:right">.482 / .384</td>
+<td style="text-align:right">.376 / .379</td>
+<td style="text-align:right">+.101</td>
+</tr>
+<tr>
+<td>Amazon Reviews</td>
+<td style="text-align:right">.685 / .231</td>
+<td style="text-align:right">.446 / .312</td>
+<td style="text-align:right">+.319</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are discoveries. Mean reciprocal rank (MRR) gives 1 for first place, ½ for second and ⅓ for third. Higher is better. The final column uses unrounded scores. C gained ground on all three streams. Its small mixed-list leads on Wikipedia and UCI were inconclusive. On returns, the swap moved the gap in the opposite direction on all three.</p>
+<p><strong>Why we need another experiment.</strong> A and C practiced on different examples. That prevents us from isolating the effect of the penalty. On Wikipedia, penalizing familiar items after training improved discovery MRR by .025 and cost .006 on returns. The overall gain was just .00037. A uniform penalty cannot change Bob’s position relative to Charlie because both are familiar.</p>
+<p><strong>Warning from the pilot.</strong> We swapped the latest contact in a small symmetric graph. All six UCI checkpoints tied the candidates exactly. Adding one earlier interaction made all six respond, with one favoring the older contact. The extra interaction also changed neighborhood structure. This toy example demonstrates why we need controls before claiming a model learned recency.</p>
+<p><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/phase-3/controlled.md">Controlled results</a> · <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/offset/README.md">Score adjustment</a> · <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/novelty-verdict.md">Six-checkpoint counterexample</a></p>
+</section><section id="s3"><div class="eyebrow">SECTION 03 / 10</div><h2>Questions we will answer</h2><p><strong>Primary question Q1.</strong> When all training examples are identical, does changing the relative cost of familiar mistakes alter the model’s ability to rank candidates within the same group?</p>
+<p>Test returns against familiar rivals and discoveries against unfamiliar rivals. Measure correct-answer MRR, rank changes and how often candidate pairs reverse. A simple familiarity bonus cannot cause within-group reversals. A change in position can help or hurt, so report both direction and accuracy.</p>
+<p><strong>Q2 · Observability.</strong> Under what conditions can TGAT distinguish who was contacted more recently? Compare the histories the model actually receives, including neighbor limits, features and timestamps. This is a prerequisite for interpreting Q3 and Q4.</p>
+<p><strong>Q3 · Encoding.</strong> Does changing the loss weight change how reliably a probe can recover the more recent of two familiar contacts from frozen embeddings? Compare held-out accuracy with raw inputs, random encoders and shuffled labels.</p>
+<p><strong>Q4 · Utilization.</strong> Does the same change in training alter how the original scorer responds to reversing relative recency, even if probe accuracy is demonstrably similar? Use the same held-out pairs for both tests.</p>
+<p><strong>Q5 · Explicit time.</strong> Does disabling the elapsed-time encoder change the training effect in Q1? Chronological neighborhood order remains available. A positive result warrants a constant-input control and activity controls before attributing it specifically to elapsed time.</p>
+<p>Q1 is the main ranking study. Q2–Q4 are the mechanism study. Q5 is a planned comparison in the same training runs. The mechanism study starts with recency among familiar candidates. A first-time pair has no earlier contact time.</p>
+</section><section id="s4"><div class="eyebrow">SECTION 04 / 10</div><h2>First milestone — prove the test works</h2><p><strong>No large training run yet.</strong> Build a small generator with a known answer. Use synthetic histories to check the measurement before asking what a trained model does.</p>
+<ol>
+<li>Create paired histories with two users and two familiar destinations. At times 10 and 20, each user contacts a different destination and then switches. At time 30, query the first user. Reverse the assignments in the paired history. Keep both candidates, source schedules, pair counts, destination activity and the query time fixed.</li>
+<li>Generate three cases. In the blind case the users have identical observable histories. In an informative case the users have distinguishable earlier histories. In a sham case change history inside the model’s sampled neighborhood while preserving the queried pair’s recency. A sham is a comparison edit that leaves the fact of interest intact. Match the number of changed messages, layer, age, degree and two-hop activity. Reject unmatched edits and publish the loss of coverage. Randomize candidate order, counterbalance the more active user and vary time gaps.</li>
+<li>Make a recency rule that always prefers the more recent contact, a popularity rule based on counts and a deliberately blind rule that always ties. Also test a rule that only sees the earlier activity of neighboring users. If it follows the swap, the edit leaks an alternative cue. Add a known-signal test in which a readable feature is supplied but the scorer can be switched between using and ignoring it.</li>
+<li>For each edit, verify strict chronology, unchanged counts and candidate labels, absence of unintended neighbor truncation, and restoration of the original outputs after undoing the edit. Check the exact sampled computation inputs. For the blind case, verify identical model-visible features and times up to relabeling of unused IDs. Never select examples because a trained checkpoint reacted.</li>
+<li>Use 1,000 independent families per case per generator seed (101, 102, 103), giving 3,000 families per case and 600 held-out families per case. A family contains one base graph and its edits. Each informative family includes a matched sham. Keep both versions and every variant of a family in one partition. Split families 60/20/20 for probe training, validation and testing. Keep future contacts out of all inputs.</li>
+</ol>
+<p><strong>Pass criteria.</strong> Zero invariant violations. Restored deterministic scores agree within 0.000001 with unchanged ranks. The recency oracle follows every valid reversal. The blind and count-only rules never change preference. The direct-feature positive probe reaches at least 95% on held-out families. The deliberately ignored but readable feature remains decodable even when the scorer does not respond. Flag shuffled-label performance outside a precomputed 99% permutation band for investigation. Record the fraction of distinguishable inputs and all exclusions.</p>
+<p><strong>Stop rule.</strong> If no informative case is accessible, a control fails, the neighbor-activity rule follows the swap systematically or sham effects exceed the section 07 limit, call the result sensitivity to edited history only. Withhold any recency interpretation. Fix the diagnostic before scaling. A failure of the instrument is a useful result. It does not show that training erased information.</p>
+<p><strong>Deliverables.</strong> Generator, edit ledger, hand-checked examples, automated tests, control scores, a pass/fail report and an independent attempt to break the diagnostic.</p>
+</section><section id="s5"><div class="eyebrow">SECTION 05 / 10</div><h2>Second milestone — isolate the training change</h2><p><strong>UCI is the development dataset.</strong> Wikipedia and Amazon provide prior evidence. Before opening new comparative results, screen LastFM then Enron for access, chronology, roles, adequate support and compute budget. Lock one previously unexamined stream for confirmation using those criteria alone. If neither qualifies, limit the claim to development evidence.</p>
+<p>For every eligible positive event, choose one incorrect familiar destination and one incorrect unfamiliar destination. Every model in a paired seed sees both, in exactly the same order. All current true destinations are excluded from the rivals. A negative means an alternative for this prediction. It can become a real contact later.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th style="text-align:right">Familiar mistake</th>
+<th style="text-align:right">Unfamiliar mistake</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low familiar emphasis</td>
+<td style="text-align:right">20%</td>
+<td style="text-align:right">80%</td>
+<td>Unfamiliar errors cost four times as much.</td>
+</tr>
+<tr>
+<td>Balanced reference</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">50%</td>
+<td>Both errors cost the same.</td>
+</tr>
+<tr>
+<td>High familiar emphasis</td>
+<td style="text-align:right">80%</td>
+<td style="text-align:right">20%</td>
+<td>Familiar errors cost four times as much.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The percentages are loss weights. Use half the sum of the positive binary cross-entropy and the weighted negative binary cross-entropies. Hold the total negative weight constant. A one-rival sampling ratio would also change exposure and training noise.</p>
+<p><strong>Run budget.</strong> Three weights × two time settings × three paired seeds = 18 fresh TGAT fits on UCI. Save epochs 5, 25 and 50. Epoch 50 is primary. Use identical initial parameters, optimizer, updates, batches, dropout streams and neighbor histories within a seed. No early stopping for the primary comparison. A locked replication adds 18 fits only after the decision in section 08.</p>
+<p><strong>Before launch.</strong> Verify loss and gradients by hand on a tiny batch. Hash schedules, masks, initial weights and ordered event IDs. Repeat one identical-condition smoke run. Require identical schedules and ranks, finite values, and documented numerical tolerance. Check GPU replay and candidate-order invariance. Freeze the code revision, environment, resource estimate, data hashes, validation precision analysis, exclusions, contrasts and thresholds in a versioned issue record. A new revision after results requires a labeled exploratory analysis.</p>
+</section><section id="s6"><div class="eyebrow">SECTION 06 / 10</div><h2>Third milestone — measure the effect</h2><p><strong>Ranking.</strong> Reconstruct the catalog of destinations observed strictly before each query. Use chronological train, validation and test splits. Process simultaneous events together. Score before updating history. Retain all prior events in history even when excluded from the loss. Training requires both groups of rivals. The primary ranking analysis requires a previously observed answer and at least one rival in its own group. Publish counts of excluded events, users and reasons. Report the common subset and the sensitivity assigning unreachable answers zero credit.</p>
+<p><strong>Probe.</strong> Freeze each encoder. Fit a fresh regularized linear predictor to source and candidate embeddings and prespecified pair interactions. Use a small nonlinear predictor as a sensitivity check. For the primary diagnostic, train one probe per frozen encoder on synthetic training families, tune on synthetic validation families and evaluate on the identical held-out informative pairs used by the original scorer. Keep paired edits together. Use blind families as a separate check. For the real-data sensitivity check fit separate probes on earlier real histories, tune on real validation and test on later real pairs with unequal last-contact times. Do not give the probe timestamps or history counts. Randomize left and right. Repeat with held-out sources. Compare to explicit history, activity-only, input-only, untrained encoder and shuffled-label controls. Cache embeddings once and verify that the original weights never change.</p>
+<p><strong>Original scorer.</strong> Orient each pair so the left item is newer in the first history and older in the second. Keep the candidate identities fixed across both versions and the sham. Record a left win as 1, a tie as ½ and a loss as 0. Subtract the second result from the first. A value of +1 means it followed recency on both versions, 0 means no net preference change and −1 means it favored the older candidate on both. Report the signed mean, absolute changes, ties, raw score differences and the matched sham response.</p>
+<p><strong>Link the two tests.</strong> Run the validated synthetic pairs through models trained on real data. Use a fixed mapping from synthetic roles to model inputs and check feature ranges and neighborhood sizes against development data. Report distribution mismatch. Compare high minus low weight on the same families, with identical probe capacity. If results allow, replay matched edits on real histories as a separate stress test. Synthetic responses alone cannot explain the prevalence of a behavior on real networks.</p>
+<p><strong>Balanced readout check.</strong> Train fresh heads under the same balanced objective on each frozen encoder. If differences shrink, the scoring head is a plausible contributor. Avoid swapping heads across unrelated embedding coordinates. Compare adjusted 50/50 scores against each separately retrained extreme. Matching average MRR alone cannot establish equivalent rankings.</p>
+</section><section id="s7"><div class="eyebrow">SECTION 07 / 10</div><h2>Evidence rules</h2><p>Use these as proposed decision thresholds. Validate precision using validation data and freeze the final values before comparative test scoring. Record any change and its reason.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Required evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ranking effect</td>
+<td>High minus low familiar weight in each group, with time on and off. The adjusted interval must lie entirely above +.005 MRR or below −.005. All three paired seeds must agree in sign. Equal-user weighting must preserve direction.</td>
+</tr>
+<tr>
+<td>Time interaction</td>
+<td>Subtract the time-off ranking effect from the time-on effect in each group. Apply the same rule. This tests the explicit encoder treatment.</td>
+</tr>
+<tr>
+<td>Small mean effect</td>
+<td>The entire adjusted interval lies inside ±.005 MRR. Inspect pair reversals separately. Anything spanning the boundary remains unresolved.</td>
+</tr>
+<tr>
+<td>Comparable probe accuracy</td>
+<td>Both probes must pass the control rule below. The interval for high minus low accuracy must lie entirely inside ±.02 accuracy. A nonsignificant difference is insufficient.</td>
+</tr>
+<tr>
+<td>Changed reliance</td>
+<td>The high-minus-low difference in reversal response, corrected for the matched sham, must clear ±.05 on the signed response scale with seed agreement. The sham sensitivity must itself be bounded. A response within the margin is not evidence that all timing information is ignored.</td>
+</tr>
+<tr>
+<td>Transfer</td>
+<td>The same prespecified contrast must clear its threshold in the same direction on the locked stream. A different successful contrast cannot replace it.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Ranking uncertainty.</strong> Four within-group effects and two time interactions form one family per stream. Use 50,000 paired source bootstrap draws with seed 2026 and Bonferroni intervals at 1 − .05/6. Report event weights first, equal-user weights second, seed-level results and 128-event temporal block sensitivity. Minimum 100 events and 30 sources per inferential slice. Show .002 and .010 MRR sensitivities. Intervals condition on the fitted models. Three seeds do not establish population-level training uncertainty.</p>
+<p><strong>Mechanism uncertainty.</strong> Use the time-enabled 80/20 versus 20/80 comparison. In each family, use the same base ordering for the swap and the sham. Compute the change in left preference under the swap minus the change under the sham. Subtract this corrected response at low weight from the one at high weight. Average across the three paired training seeds within each family. Resample whole families together across treatments using 50,000 draws. Report all seeds. The time-off diagnostic and nonlinear probe are exploratory.</p>
+<p>Use six simultaneous checks with total error budget .05 and Bonferroni allocation .05/6 each.</p>
+<ol>
+<li>One interval for the difference in primary probe accuracy. Require it inside ±.02 for comparable recoverability.</li>
+<li>One interval for the corrected response difference. Require it entirely beyond +.05 or −.05, with agreement across training seeds, for changed sensitivity.</li>
+<li>Two probe checks, one per weight. Require each lower interval bound to exceed the control floor by .02 accuracy. In every resample take the strongest of chance (.50), activity-only, shuffled-label, raw node/edge feature and random-encoder predictors evaluated on those same pairs. Fit control predictors on training families and lock them before testing. An explicit history oracle sets a ceiling and is excluded from the floor. Failure limits attribution to learning.</li>
+<li>Two sham checks, one per weight. Bound the chance of any sham preference change across the three training seeds in a family. Require a one-sided exact binomial upper bound below .02 per weight. Even with zero changes in 600 independent families, the upper bound is about .008. Use independent family generation and one prespecified sham per family.</li>
+</ol>
+<p>Use paired two-sided percentile intervals for the first four checks. If a bootstrap statistic is degenerate, withhold its inferential claim pending a valid boundary analysis. Validate precision before locking. If needed, increase independent family counts before inspecting test effects or report inadequate precision. All practical margins are proposed tolerances. Check the neighborhood-activity rule against the same sham-corrected response on validation and require its held-out response interval to lie inside ±.05 as an additional diagnostic veto, never as a route to passing a failed primary check.</p>
+</section><section id="s8"><div class="eyebrow">SECTION 08 / 10</div><h2>Decide and finish</h2><div class="scroll"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Controls fail</td>
+<td>Stop interpretation. Report what the model cannot observe or what the test cannot isolate.</td>
+</tr>
+<tr>
+<td>UCI shows a supported within-group effect</td>
+<td>Run the same locked design once on the confirmation stream. No additional weight search.</td>
+</tr>
+<tr>
+<td>UCI shows no supported within-group effect</td>
+<td>Finish the development study. Distinguish bounded small effects from uncertainty. Keep mechanism results exploratory.</td>
+</tr>
+<tr>
+<td>Only discovery rankings change</td>
+<td>Replicate that ranking result. Pair recency cannot directly explain first-time pairs.</td>
+</tr>
+<tr>
+<td>Time-enabled familiar rankings change and comparable probe accuracy accompanies changed reliance</td>
+<td>Report evidence that these models respond differently to an accessible timing signal. Require confirmation before claiming transfer.</td>
+</tr>
+<tr>
+<td>Probe and reliance both change</td>
+<td>Report both, then use the common-head check. Do not claim a single cause.</td>
+</tr>
+<tr>
+<td>Replication fails</td>
+<td>Report the boundary and the conflicting estimates. Do not substitute another dataset.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Mechanism transfer requires the same time-enabled familiar ranking effect on both streams, plus all six mechanism checks, the activity veto and the same signed response difference on independently generated held-out families for each stream.</strong> A discovery-only or time-off effect cannot qualify. Even passing this test shows that models trained on different streams respond to synthetic edits. It does not prove that recency caused their real-world ranking differences.</p>
+<p><strong>Definition of done.</strong> Each item below must have a linked artifact or a documented reason a stopping rule prevented it. A null finding can complete the study. An unresolved estimate cannot be reported as equivalence.</p>
+<p id="progress" role="status"></p><ul id="todo">
+<li><label><input type="checkbox"> Synthetic generator, controls and adversarial sign-off recorded.</label></li>
+<li><label><input type="checkbox"> Frozen run sheet, dataset eligibility, code revision and cost estimate archived.</label></li>
+<li><label><input type="checkbox"> Training receipt for every planned cell, including failures, retries and checkpoint hashes.</label></li>
+<li><label><input type="checkbox"> Ranking tables, controls, uncertainty intervals, exclusions and seed-level results released.</label></li>
+<li><label><input type="checkbox"> Probe and intervention tables linked to the same held-out pairs, plus negative controls.</label></li>
+<li><label><input type="checkbox"> Confirmation result or a documented decision to stop before replication.</label></li>
+<li><label><input type="checkbox"> Independent reviewer reproduces a sample from raw artifacts and challenges each headline claim.</label></li>
+<li><label><input type="checkbox"> One-command reproduction instructions, limitations and a final paper or dissertation chapter delivered.</label></li>
+</ul>
+<p><strong>Out of scope.</strong> A new GNN architecture, efficiency benchmark, learned switching policy and broad claims about all dynamic GNNs. No training remedy is promised. Consider one only after evidence of reproducible harm.</p>
+</section><section id="s9"><div class="eyebrow">SECTION 09 / 10</div><h2>Adversarial review</h2><p>Two independent AI reviewers examined the draft. This is an internal design review. It does not certify novelty or count as independent replication of the future results.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Objection</th>
+<th>Revision and remaining risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An unrelated edit outside TGAT’s neighborhood guarantees a meaningless zero.</td>
+<td>Use a matched edit inside the neighborhood and test an activity-only explanation. If it cannot be ruled out, narrow the claim.</td>
+</tr>
+<tr>
+<td>An accurate probe can read a shortcut from the inputs.</td>
+<td>Compare to raw features and random encoders. Treat the oracle as a ceiling. Keep synthetic and chronological probe fits separate.</td>
+</tr>
+<tr>
+<td>Zero sham changes could look perfectly certain in a bootstrap.</td>
+<td>Use an exact upper bound and count independent graph families, including when no change is observed.</td>
+</tr>
+<tr>
+<td>A combination of existing techniques is a weak novelty claim.</td>
+<td>Require a replicated, falsifiable difference. The symmetry example is an instrument check.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Decision before any GPU expansion.</strong> Validate the synthetic controls, settle all thresholds, confirm the test stream, and check the closest unpublished work. Do not present this plan as an approved registration.</p>
+</section><section id="s10"><div class="eyebrow">SECTION 10 / 10</div><h2>Novelty and sources</h2><p>The proposed contribution is a replicable explanation of when training emphasis changes reliance on observable recency, and when graph symmetry prevents that interpretation. The individual techniques have precedents. The combination alone cannot establish novelty.</p>
+<ul>
+<li><a href="https://arxiv.org/abs/2510.09416">What Do Temporal Graph Learning Models Learn?</a> studies graph properties and changes to training examples.</li>
+<li><a href="https://arxiv.org/abs/2607.27861">Back to All-Entity Ranking</a> studies candidate sensitivity and intervention on familiarity information.</li>
+<li><a href="https://arxiv.org/abs/2210.16906">DyG2Vec</a> uses frozen temporal encoders. <a href="https://aclanthology.org/2021.tacl-1.10/">Amnesic Probing</a> motivates separating recoverability from behavior.</li>
+<li><a href="https://arxiv.org/pdf/2611.16063#page=7">Vocabulary-Free Next-Event Prediction</a> motivates random-encoder and input controls. <a href="https://arxiv.org/abs/1910.09217">Decoupling Representation and Classifier</a> provides precedent for refitting a balanced scoring head.</li>
+<li><a href="https://openreview.net/forum?id=j5v3ya2480">Pathway-Aligned Supervision</a> remains a full-text priority check. Verify its overlap before making a novelty claim.</li>
+<li><a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/representation-review.md">Literature review</a> · <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/research-decision.md">Earlier research decision</a> · <a href="https://github.com/importjose/DynGraphEval/blob/master/docs/dissertation/training-intervention.md">Technical protocol</a> · <a href="https://github.com/importjose/DynGraphEval/issues/17">Issue 17</a></li>
+</ul>
+<p>This plan governs sequence and scope. The technical protocol provides implementation detail. This is a design document. The proposed training and mechanism experiments have not been run.</p>
+</section></article></main>
+<script>
+const by=id=>document.getElementById(id);
+by('swap').onclick=()=>{let a=by('old'),b=by('new');[a.textContent,b.textContent]=[b.textContent,a.textContent];by('note').textContent=b.textContent+' is more recent. Bob and Charlie are both familiar.'};
+const boxes=[...document.querySelectorAll('#todo input')];
+function count(){by('progress').textContent=boxes.filter(b=>b.checked).length+' of '+boxes.length+' reviewed · Personal checklist for this page session'}
+boxes.forEach(b=>b.onchange=count);count();
+function mark(){let k=[...document.querySelectorAll('section')].filter(s=>s.getBoundingClientRect().top<innerHeight*.35).length;document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('active',i===k-1))}
+addEventListener('scroll',mark,{passive:true});mark();
+</script></html>

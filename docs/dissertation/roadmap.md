@@ -1,5 +1,7 @@
 # What does a temporal graph model learn from its wrong answers?
 
+**Start here** · [Detailed plan and completion criteria](plan.md) · [Download the interactive HTML](plan.html)
+
 **Current decision** · [One dissertation question, evidence and stopping rules](research-decision.md). Use this for scope and sequencing.
 
 **Dissertation roadmap · 22 December 2026 · Proposed experiments**

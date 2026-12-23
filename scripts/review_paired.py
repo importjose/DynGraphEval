@@ -1,4 +1,6 @@
 """Matched Amazon comparison from compact twice-rank arrays."""
+import hashlib
+import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -35,6 +37,10 @@ def main():
     d=pd.read_pickle(DATA/"datasets/tgbl_review/ml_tgbl-review.pkl")
     start=4144621
     u,v,t=(d[k].to_numpy(dtype=np.int64) for k in ("u","i","ts"))
+    digest = hashlib.sha256()
+    for field, arr in [('src',u[start:]), ('dst',v[start:]+352637), ('t',t[start:])]:
+        digest.update(str((field,arr.dtype.str,arr.shape)).encode())
+        digest.update(arr.tobytes())
     seq=pd.DataFrame(events(u,v,t,start),columns=["user","repeat","old","n","recent","freq","popular"])
     keep=seq.n.to_numpy()>0
     repeat=seq.repeat.to_numpy()
@@ -43,6 +49,9 @@ def main():
     require((len(seq),keep.sum(),repeat[keep].sum())==(728919,686754,1194),"Population mismatch")
     block=np.empty((2,4,3,len(seq)))
     for row in table.itertuples():
+        folder = DATA/"runs/tgbl-review"/("tgat" if row.cell in "AC" else "tgat_no_enc")
+        m = json.loads((folder/f"seed{row.seed}"/str(row.job)/"metrics.json").read_text())
+        require(m["dataset_identity"]["splits"]["test"]["sha256"]==digest.hexdigest(),"Test rows differ")
         name=row.cell+str(row.seed)
         a=z[name]
         require(a.shape==(2,len(seq)) and a[0].all() and np.array_equal(a[1]>0,keep),name)
@@ -51,6 +60,10 @@ def main():
                             [row.official,row.matched,row.online],atol=.000051,rtol=0),name)
         block[:,"ABCD".index(row.cell),row.seed]=scores
     print(table.groupby("cell")[["official","matched","online"]].mean(),flush=True)
+    known = d.groupby("i",sort=False).ts.transform("min").to_numpy()[start:] < t[start:]
+    for flag in (True,False):
+        idx = keep & ~repeat & (known==flag)
+        print("Previously observed",flag,idx.sum(),block[:,:, :,idx].mean(axis=(2,3)),flush=True)
     rows=[]
     for label,flag in [('return',True),('discovery',False)]:
         idx=keep & (repeat==flag)

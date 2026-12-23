@@ -2,6 +2,8 @@
 
 23 December 2026 · [Comparison plan](phase-3-plan.md) recorded in bb4717c before inspecting Reviews scores. [Issue 17](https://github.com/importjose/DynGraphEval/issues/17) remains open.
 
+[Independent challenge and fixed-length Wikipedia results](phase-3/adversarial-review.md) · The gap changed, but the mixed discovery winner remains uncertain. Our predicted A lead on familiar-list returns failed on average on Amazon and UCI.
+
 ## Does changing the alternatives still change the winner?
 
 On first interactions, A wins with the official choices and C wins when every rival is familiar. This happens on Amazon, [Wikipedia](../WIKI_RESEARCH_FINDINGS.md) and [UCI](phase-3/uci/README.md). A trained against unfamiliar rivals and C against familiar rivals. Both use time encoding.

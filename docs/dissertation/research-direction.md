@@ -1,5 +1,7 @@
 # Direction B | How cheaply can we verify a temporal model comparison?
 
+**Current decision** · [One dissertation question, evidence and stopping rules](research-decision.md). Use this for scope and sequencing.
+
 **Supporting study · 22 December 2026 · [Main dissertation roadmap](roadmap.md)**
 
 A benchmark asks a model to find the next page an editor will edit. Trying every page is expensive. Giving the model ten choices is cheaper, but the choice of those ten can decide which model wins. **Can we measure how far apart two models really are on the full task while paying for only a small fraction of the scores?**

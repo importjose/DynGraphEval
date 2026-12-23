@@ -1,5 +1,7 @@
 # Novelty review and adversarial decisions
 
+**Current decision** · [One dissertation question, evidence and stopping rules](research-decision.md). Use this for scope and sequencing.
+
 22 December 2026 · [Main roadmap](roadmap.md) · [Training study](training-intervention.md) · [Efficiency study](research-direction.md)
 
 ## Verdict

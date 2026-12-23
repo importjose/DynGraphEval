@@ -1,0 +1,97 @@
+anchor,relationship,record,title,year,doi
+W7172016218,seed,https://openalex.org/W7172016218,Back to All-Entity Ranking: Sampler-Dependent Evaluation in Continuous-Time Dynamic Graphs,2026,https://doi.org/10.48550/arxiv.2607.27861
+W7213408899,seed,https://openalex.org/W7213408899,"History Doesn’t Repeat, but Its Patterns Echo: A Parallel Pairwise Negative-Sampling Framework for Temporal Link Prediction",2026,https://doi.org/10.24963/ijcai.2026/302
+W7220718538,seed,https://openalex.org/W7220718538,Your Temporal Link Predictor Is Blind to Who Is Active: A Missing Factor That Transfers Across Models,2026,https://doi.org/10.48550/arxiv.2610.04869
+W7220718538,cites seed,https://openalex.org/W7223992726,Learning the Past from the Future: Retrospective Reconstruction in Temporal Interaction Networks,2026,https://doi.org/10.48550/arxiv.2610.33171
+W7236631720,seed,https://openalex.org/W7236631720,Temporal Activity-Normalized Sampling: Removing Activity Weighting From Historical Negative Pools for Temporal Link Prediction,2026,https://doi.org/10.1109/access.2026.3755715
+W7172016218,seed cites,https://openalex.org/W2025720061,"Strictly Proper Scoring Rules, Prediction, and Estimation",2007,https://doi.org/10.1198/016214506000001437
+W7172016218,seed cites,https://openalex.org/W2152790380,Noise-contrastive estimation: A new estimation principle for unnormalized statistical models,2010,
+W7172016218,seed cites,https://openalex.org/W3036685317,Temporal Graph Networks for Deep Learning on Dynamic Graphs,2020,https://doi.org/10.48550/arxiv.2006.10637
+W7213408899,seed cites,https://openalex.org/W3036685317,Temporal Graph Networks for Deep Learning on Dynamic Graphs,2020,https://doi.org/10.48550/arxiv.2006.10637
+W7220718538,seed cites,https://openalex.org/W3036685317,Temporal Graph Networks for Deep Learning on Dynamic Graphs,2020,https://doi.org/10.48550/arxiv.2006.10637
+W7172016218,seed cites,https://openalex.org/W2965683718,Predicting Dynamic Embedding Trajectory in Temporal Interaction Networks,2019,https://doi.org/10.1145/3292500.3330895
+W7213408899,seed cites,https://openalex.org/W2965683718,Predicting Dynamic Embedding Trajectory in Temporal Interaction Networks,2019,https://doi.org/10.1145/3292500.3330895
+W7220718538,seed cites,https://openalex.org/W2965683718,Predicting Dynamic Embedding Trajectory in Temporal Interaction Networks,2019,https://doi.org/10.1145/3292500.3330895
+W7172016218,seed cites,https://openalex.org/W2907192581,DyRep: Learning Representations over Dynamic Graphs,2019,
+W7220718538,seed cites,https://openalex.org/W2907192581,DyRep: Learning Representations over Dynamic Graphs,2019,
+W7172016218,seed cites,https://openalex.org/W3081170586,On Sampled Metrics for Item Recommendation,2020,https://doi.org/10.1145/3394486.3403226
+W7213408899,seed cites,https://openalex.org/W1976999215,Improving pairwise learning for item recommendation from implicit feedback,2014,https://doi.org/10.1145/2556195.2556248
+W7172016218,seed cites,https://openalex.org/W7133195610,Towards Better Dynamic Graph Learning: New Architecture and Unified Library,2023,https://doi.org/10.52202/075280-2960
+W7220718538,seed cites,https://openalex.org/W7133195610,Towards Better Dynamic Graph Learning: New Architecture and Unified Library,2023,https://doi.org/10.52202/075280-2960
+W7172016218,seed cites,https://openalex.org/W4321853807,Do We Really Need Complicated Model Architectures For Temporal Networks?,2023,https://doi.org/10.48550/arxiv.2302.11636
+W7213408899,seed cites,https://openalex.org/W4321853807,Do We Really Need Complicated Model Architectures For Temporal Networks?,2023,https://doi.org/10.48550/arxiv.2302.11636
+W7220718538,seed cites,https://openalex.org/W4321853807,Do We Really Need Complicated Model Architectures For Temporal Networks?,2023,https://doi.org/10.48550/arxiv.2302.11636
+W7213408899,seed cites,https://openalex.org/W2102035799,Optimizing top-n collaborative filtering via dynamic negative item sampling,2013,https://doi.org/10.1145/2484028.2484126
+W7172016218,seed cites,https://openalex.org/W7133200245,Temporal Graph Benchmark for Machine Learning on Temporal Graphs,2023,https://doi.org/10.52202/075280-0099
+W7172016218,seed cites,https://openalex.org/W7133231348,Towards Better Evaluation for Dynamic Link Prediction,2022,https://doi.org/10.52202/068431-2386
+W7213408899,seed cites,https://openalex.org/W7133231348,Towards Better Evaluation for Dynamic Link Prediction,2022,https://doi.org/10.52202/068431-2386
+W7220718538,seed cites,https://openalex.org/W7133231348,Towards Better Evaluation for Dynamic Link Prediction,2022,https://doi.org/10.52202/068431-2386
+W7172016218,seed cites,https://openalex.org/W4415800403,TGB 2.0: A Benchmark for Learning on Temporal Knowledge Graphs and Heterogeneous Graphs,2024,https://doi.org/10.52202/079017-4450
+W7220718538,seed cites,https://openalex.org/W4415800403,TGB 2.0: A Benchmark for Learning on Temporal Knowledge Graphs and Heterogeneous Graphs,2024,https://doi.org/10.52202/079017-4450
+W7213408899,seed cites,https://openalex.org/W2152808281,Adaptive Importance Sampling to Accelerate Training of a Neural Probabilistic Language Model,2008,https://doi.org/10.1109/tnn.2007.912312
+W7213408899,seed cites,https://openalex.org/W2001575213,Real-time top-n recommendation in social streams,2012,https://doi.org/10.1145/2365952.2365968
+W7172016218,seed cites,https://openalex.org/W4294785738,Neighborhood-aware Scalable Temporal Network Representation Learning,2022,https://doi.org/10.48550/arxiv.2209.01084
+W7220718538,seed cites,https://openalex.org/W4294785738,Neighborhood-aware Scalable Temporal Network Representation Learning,2022,https://doi.org/10.48550/arxiv.2209.01084
+W7172016218,seed cites,https://openalex.org/W3185773347,A Case Study on Sampling Strategies for Evaluating Neural Sequential Item Recommendation Models,2021,https://doi.org/10.1145/3460231.3475943
+W7172016218,seed cites,https://openalex.org/W4415800487,Improving Temporal Link Prediction via Temporal Walk Matrix Projection,2024,https://doi.org/10.52202/079017-4482
+W7213408899,seed cites,https://openalex.org/W4415800487,Improving Temporal Link Prediction via Temporal Walk Matrix Projection,2024,https://doi.org/10.52202/079017-4482
+W7220718538,seed cites,https://openalex.org/W4415800487,Improving Temporal Link Prediction via Temporal Walk Matrix Projection,2024,https://doi.org/10.52202/079017-4482
+W7172016218,seed cites,https://openalex.org/W4401857350,Repeat-Aware Neighbor Sampling for Dynamic Graph Learning,2024,https://doi.org/10.1145/3637528.3672001
+W7172016218,seed cites,https://openalex.org/W4409671356,Ranking on Dynamic Graphs: An Effective and Robust Band-Pass Disentangled Approach,2025,https://doi.org/10.1145/3696410.3714943
+W7213408899,seed cites,https://openalex.org/W2131320173,Bootstrapping Visual Categorization With Relevant Negatives,2013,https://doi.org/10.1109/tmm.2013.2238523
+W7172016218,seed cites,https://openalex.org/W4399657326,Efficient Neural Common Neighbor for Temporal Graph Link Prediction,2024,https://doi.org/10.48550/arxiv.2406.07926
+W7172016218,seed cites,https://openalex.org/W7196954442,TAMI: Taming Heterogeneity in Temporal Interactions for Temporal Graph Link Prediction,2025,https://doi.org/10.52202/085713-3923
+W7172016218,seed cites,https://openalex.org/W4410538790,"Towards Ideal Temporal Graph Neural Networks: Evaluations and Conclusions after 10,000 GPU Hours",2024,https://doi.org/10.14778/3717755.3717758
+W7172016218,seed cites,https://openalex.org/W4389261141,New Perspectives on the Evaluation of Link Prediction Algorithms for Dynamic Graphs,2023,https://doi.org/10.48550/arxiv.2311.18486
+W7213408899,seed cites,https://openalex.org/W2907492528,A Comprehensive Survey on Graph Neural Networks,2020,https://doi.org/10.1109/tnnls.2020.2978386
+W7213408899,seed cites,https://openalex.org/W2965341826,Graph WaveNet for Deep Spatial-Temporal Graph Modeling,2019,https://doi.org/10.24963/ijcai.2019/264
+W7213408899,seed cites,https://openalex.org/W2903871660,Attention Based Spatial-Temporal Graph Convolutional Networks for Traffic Flow Forecasting,2019,https://doi.org/10.1609/aaai.v33i01.3301922
+W7213408899,seed cites,https://openalex.org/W3080253043,Connecting the Dots: Multivariate Time Series Forecasting with Graph Neural Networks,2020,https://doi.org/10.1145/3394486.3403118
+W7213408899,seed cites,https://openalex.org/W2925436546,EvolveGCN: Evolving Graph Convolutional Networks for Dynamic Graphs,2020,https://doi.org/10.1609/aaai.v34i04.5984
+W7213408899,seed cites,https://openalex.org/W2963943197,Meta-Transfer Learning for Few-Shot Learning,2019,https://doi.org/10.1109/cvpr.2019.00049
+W7213408899,seed cites,https://openalex.org/W2995533131,Inductive Representation Learning on Temporal Graphs,2020,https://doi.org/10.48550/arxiv.2002.07962
+W7220718538,seed cites,https://openalex.org/W2995533131,Inductive Representation Learning on Temporal Graphs,2020,https://doi.org/10.48550/arxiv.2002.07962
+W7213408899,seed cites,https://openalex.org/W4401567681,"A Survey on Graph Neural Networks for Time Series: Forecasting, Classification, Imputation, and Anomaly Detection",2024,https://doi.org/10.1109/tpami.2024.3443141
+W7213408899,seed cites,https://openalex.org/W3040558155,Evolutionary dynamics of higher-order interactions in social networks,2021,https://doi.org/10.1038/s41562-020-01024-1
+W7213408899,seed cites,https://openalex.org/W2908404712,Session-Based Social Recommendation via Dynamic Graph Attention Networks,2019,https://doi.org/10.1145/3289600.3290989
+W7213408899,seed cites,https://openalex.org/W3194841521,A Survey of Community Detection Approaches: From Statistical Modeling to Deep Learning,2021,https://doi.org/10.1109/tkde.2021.3104155
+W7213408899,seed cites,https://openalex.org/W3092339997,Deep spatio-temporal graph convolutional network for traffic accident prediction,2020,https://doi.org/10.1016/j.neucom.2020.09.043
+W7213408899,seed cites,https://openalex.org/W3109841242,APAN: Asynchronous Propagation Attention Network for Real-time Temporal Graph Embedding,2021,https://doi.org/10.1145/3448016.3457564
+W7213408899,seed cites,https://openalex.org/W4283739673,Bidirectional Spatial-Temporal Adaptive Transformer for Urban Traffic Flow Forecasting,2022,https://doi.org/10.1109/tnnls.2022.3183903
+W7213408899,seed cites,https://openalex.org/W3160404663,TCL: Transformer-based Dynamic Graph Modelling via Contrastive Learning,2021,https://doi.org/10.48550/arxiv.2105.07944
+W7213408899,seed cites,https://openalex.org/W3146701396,Boosting the Speed of Entity Alignment 10 ×: Dual Attention Matching Network with Normalized Hard Sample Mining,2021,https://doi.org/10.1145/3442381.3449897
+W7213408899,seed cites,https://openalex.org/W4389675217,On the Effectiveness of Sampled Softmax Loss for Item Recommendation,2024,https://doi.org/10.1145/3637061
+W7213408899,seed cites,https://openalex.org/W2539338396,Noise-Contrastive Estimation for Answer Selection with Deep Neural Networks,2016,https://doi.org/10.1145/2983323.2983872
+W7213408899,seed cites,https://openalex.org/W4393160168,GOODAT: Towards Test-Time Graph Out-of-Distribution Detection,2024,https://doi.org/10.1609/aaai.v38i14.29480
+W7213408899,seed cites,https://openalex.org/W2799199435,Improving Occlusion and Hard Negative Handling for Single-Stage Pedestrian Detectors,2018,https://doi.org/10.1109/cvpr.2018.00107
+W7213408899,seed cites,https://openalex.org/W3094559936,Continuous-Time Dynamic Graph Learning via Neural Interaction Processes,2020,https://doi.org/10.1145/3340531.3411946
+W7213408899,seed cites,https://openalex.org/W4400909982,TimeSGN: Scalable and Effective Temporal Graph Neural Network,2024,https://doi.org/10.1109/icde60146.2024.00255
+W7213408899,seed cites,https://openalex.org/W3130062726,Relation-aware Graph Attention Model with Adaptive Self-adversarial Training,2021,https://doi.org/10.1609/aaai.v35i11.17129
+W7213408899,seed cites,https://openalex.org/W3200427277,Incorporating Link Prediction into Multi-Relational Item Graph Modeling for Session-based Recommendation,2021,https://doi.org/10.1109/tkde.2021.3111436
+W7213408899,seed cites,https://openalex.org/W4412429251,Curriculum negative mining for temporal networks,2025,https://doi.org/10.1016/j.neunet.2025.107858
+W7220718538,seed cites,https://openalex.org/W2069849731,Spectra of Some Self-Exciting and Mutually Exciting Point Processes,1971,https://doi.org/10.1093/biomet/58.1.83
+W7220718538,seed cites,https://openalex.org/W2753798143,Deep Sets,2017,https://doi.org/10.48550/arxiv.1703.06114
+W7220718538,seed cites,https://openalex.org/W2962817261,The Neural Hawkes Process: A Neurally Self-Modulating Multivariate Point Process,2017,https://doi.org/10.48550/arxiv.1612.09328
+W7220718538,seed cites,https://openalex.org/W2724395316,Know-Evolve: Deep Temporal Reasoning for Dynamic Knowledge Graphs,2017,https://doi.org/10.48550/arxiv.1705.05742
+W7220718538,seed cites,https://openalex.org/W2957988017,Spiral Time: A Geometric Reframing of Temporal Structure and Its Applications in Machine Learning,2019,https://doi.org/10.48550/arxiv.1907.05321
+W7220718538,seed cites,https://openalex.org/W3122137342,Inductive Representation Learning in Temporal Networks via Causal Anonymous Walks,2021,https://doi.org/10.48550/arxiv.2101.05974
+W7220718538,seed cites,https://openalex.org/W2808908091,Embedding Temporal Network via Neighborhood Formation,2018,https://doi.org/10.1145/3219819.3220054
+W7220718538,seed cites,https://openalex.org/W2976949442,Intensity-Free Learning of Temporal Point Processes,2020,https://doi.org/10.48550/arxiv.1909.12127
+W7220718538,seed cites,https://openalex.org/W2945799318,Fully Neural Network based Model for General Temporal Point Processes,2019,https://doi.org/10.48550/arxiv.1905.09690
+W7220718538,seed cites,https://openalex.org/W4220779330,TREND: TempoRal Event and Node Dynamics for Graph Representation Learning,2022,https://doi.org/10.1145/3485447.3512164
+W7220718538,seed cites,https://openalex.org/W4384644362,EasyTPP: Towards Open Benchmarking Temporal Point Processes,2024,https://doi.org/10.48550/arxiv.2307.08097
+W7220718538,seed cites,https://openalex.org/W4402427329,DyG-Mamba: Continuous State Space Modeling on Dynamic Graphs,2025,https://doi.org/10.52202/085713-4299
+W7220718538,seed cites,https://openalex.org/W4407212823,TGB-Seq Benchmark: Challenging Temporal GNNs with Complex Sequential Dynamics,2025,https://doi.org/10.48550/arxiv.2502.02975
+W7220718538,seed cites,https://openalex.org/W4406840812,"Advances in Temporal Point Processes: Bayesian, Neural, and LLM Approaches",2026,https://doi.org/10.48550/arxiv.2501.14291
+W7220718538,seed cites,https://openalex.org/W2970733709,Self-attention with Functional Time Representation Learning,2019,https://doi.org/10.48550/arxiv.1911.12864
+W7220718538,seed cites,https://openalex.org/W7133243892,Provably Expressive Temporal Graph Networks,2022,https://doi.org/10.52202/068431-2337
+W7220718538,seed cites,https://openalex.org/W4414738691,T-GRAB: A Synthetic Diagnostic Benchmark for Learning on Temporal Graphs,2026,https://doi.org/10.1145/3770854.3785699
+W7220718538,seed cites,https://openalex.org/W4404570751,Graph Retention Networks for Dynamic Graphs,2026,https://doi.org/10.1145/3774904.3792107
+W7213408899,seed cites,https://openalex.org/W4415795592,Exploitation of a Latent Mechanism in Graph Contrastive Learning: Representation Scattering,2024,https://doi.org/10.52202/079017-3663
+W7220718538,seed cites,https://openalex.org/W4407310048,On the Power of Heuristics in Temporal Graphs,2025,https://doi.org/10.48550/arxiv.2502.04910
+W7220718538,seed cites,https://openalex.org/W7162766491,"Forget Less, Generalize More: Unifying Temporal and Structural Adaptation for Dynamic Graphs",2026,https://doi.org/10.48550/arxiv.2605.29453
+W7220718538,seed cites,https://openalex.org/W4414586179,Future Link Prediction Without Memory or Aggregation,2025,https://doi.org/10.52202/085713-0084
+W7220718538,seed cites,https://openalex.org/W4414827626,Between Linear and Sinusoidal: Rethinking the Time Encoder in Dynamic Graph Learning,2025,https://doi.org/10.48550/arxiv.2504.08129
+W7220718538,seed cites,https://openalex.org/W4387161258,Temporal graph models fail to capture global temporal dynamics,2023,https://doi.org/10.48550/arxiv.2309.15730
+W7220718538,seed cites,https://openalex.org/W7236523880,FreeDyG: Frequency Enhanced Continuous-Time Dynamic Graph Model for Link Prediction,2024,
+W7220718538,seed cites,https://openalex.org/W7197017206,SALoM: Structure Aware Temporal Graph Networks with Long-Short Memory Updater,2025,https://doi.org/10.52202/085713-0770

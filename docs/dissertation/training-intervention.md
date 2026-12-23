@@ -1,5 +1,7 @@
 # Direction A | Can a score adjustment replace retraining?
 
+**Current decision** · [One dissertation question, evidence and stopping rules](research-decision.md). Use this for scope and sequencing.
+
 [Roadmap](roadmap.md) · [Prior work](novelty-review.md) · [Phase 3 plan](phase-3-plan.md) · [Efficiency supplement](research-direction.md)
 
 **Design proposal, 22 December 2026.** This adds a study after the existing sampler experiment. It does not turn inspected Wikipedia or Reviews data into untouched evidence. Freeze a versioned run sheet and analysis code before each new comparison. The proposed weighted trainer has not been implemented or run.

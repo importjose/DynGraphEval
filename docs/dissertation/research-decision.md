@@ -1,5 +1,7 @@
 # One dissertation question
 
+**Pre-training requirement** · [Adversarial verdict and six-checkpoint counterexample](novelty-verdict.md). Validate that the model can observe the timing change before interpreting its response.
+
 **When the training examples stay identical, does changing the cost of mistakes on familiar items change which individual items a temporal model ranks highest?**
 
 Make this the primary question. Measure whether explicit elapsed time alters the effect as a secondary question. Use the evaluation framework to answer both. This decision takes precedence over exploratory project plans. The [technical protocol](training-intervention.md) specifies implementation and inference.

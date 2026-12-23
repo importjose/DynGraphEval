@@ -1,5 +1,7 @@
 # What does a dynamic GNN learn from the mistakes we penalize?
 
+**Pre-training requirement** · [Adversarial verdict and six-checkpoint counterexample](novelty-verdict.md). Validate that the model can observe the timing change before interpreting its response.
+
 **Recommendation: keep the matched training experiment. Add one diagnostic that separates the information available to the model from the information its scoring function uses.** The broad topic of Option A has substantial precedents. A narrow, testable comparison remains plausible. This is a targeted literature review and a proposed extension to the [existing decision](research-decision.md).
 
 ## The question in one example
